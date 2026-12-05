@@ -24,6 +24,8 @@ test("wrap breaks at spaces, inside words only when it must, and always moves on
   assert.deepEqual(wrap("fix the flaky test", 10), ["fix the", "flaky test"])
   assert.deepEqual(wrap("abcdefghij", 4), ["abcd", "efgh", "ij"])
   assert.deepEqual(wrap("one\n\ntwo", 10), ["one", "", "two"])
+  assert.deepEqual(wrap("\n", 10), ["", ""])
+  assert.deepEqual(wrap("", 20), [])
   // A character wider than the line goes alone instead of looping.
   assert.deepEqual(wrap("漢漢", 1), ["漢", "漢"])
   const started = Date.now()
