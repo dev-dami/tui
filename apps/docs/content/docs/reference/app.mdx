@@ -49,7 +49,28 @@ runApp({
 | `mouse`    | `boolean`                             | Takes the mouse on the alternate screen.                                                |
 | `agent`    | `AppAgent`                            | Lets AI agents use the app. `agentServer` from `tui/agent` makes one.                   |
 
-`runApp` returns an app object with `frame`, `stop()`, `exit(code?)`, `redraw()`, `settle()`, `press(shortcut)`, `type(text)`, and `screen()`.
+`runApp` returns an app object with `frame`, `stop()`, `exit(code?)`, `wait()`, `redraw()`, `settle()`, `press(shortcut)`, `type(text)`, and `screen()`.
+
+`app.wait()` returns a promise that settles with the app's exit code when it ends: `0` after `stop()`, or `130` after a Ctrl+C that nothing takes. Once you call it, that Ctrl+C stops the app instead of exiting the process, so a command can show a screen and then carry on, or clean up before it exits. `exit(code)` still exits the process.
+
+```ts
+import { runApp, text } from "tui"
+
+const app = runApp({
+  rows: 1,
+  view: (frame) => text(frame, 0, 0, "Press Enter to continue."),
+  keys: (key) => {
+    if (key.name === "enter") {
+      app.stop()
+      return true
+    }
+    return false
+  },
+})
+
+const code = await app.wait()
+console.log(code === 130 ? "Canceled" : "Continuing")
+```
 
 `output` takes any writable stream, such as `process.stderr`. The app reads its size, and whether it is a terminal, from that stream: pass `process.stderr` to keep stdout free for data another program reads. `input` takes a stream with the same shape as `process.stdin`.
 

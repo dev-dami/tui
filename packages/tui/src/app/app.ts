@@ -413,7 +413,7 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
 
 /**
  * Runs an app in the terminal until it calls `stop` or `exit`, or Ctrl+C when nothing takes it.
- * Redraws are coalesced: any number of changes in one turn of the event loop draw one frame.
+ * `wait()` settles when it ends. Redraws are coalesced: any number of changes in one turn of the event loop draw one frame.
  * @experimental
  */
 function runApp(options: AppOptions) {
@@ -447,6 +447,10 @@ function runApp(options: AppOptions) {
   let ticker: ReturnType<typeof setTimeout> | null = null
   let animator: ReturnType<typeof setTimeout> | null = null
   let due = 0
+  // The code the app ended with, once it has, and the promise `wait` gave.
+  let ended: number | null = null
+  let waiting: Promise<number> | null = null
+  let settleWait: ((code: number) => void) | null = null
 
   function measure(now: number) {
     let count = 0
@@ -530,6 +534,10 @@ function runApp(options: AppOptions) {
    * so a change made just before, like a prompt's answer, is in it.
    */
   function stop() {
+    end(0)
+  }
+
+  function end(code: number) {
     if (ticker) {
       clearTimeout(ticker)
       ticker = null
@@ -542,17 +550,38 @@ function runApp(options: AppOptions) {
     paint(true)
     terminal?.restore()
     terminal = null
+    if (ended === null) {
+      ended = code
+      settleWait?.(code)
+    }
   }
 
   function exit(code = 0) {
-    stop()
+    end(code)
     process.exit(code)
+  }
+
+  function wait() {
+    if (!waiting) {
+      waiting =
+        ended === null
+          ? new Promise<number>((resolve) => {
+              settleWait = resolve
+            })
+          : Promise.resolve(ended)
+    }
+    return waiting
   }
 
   const app = {
     frame: loop.frame,
     stop,
     exit,
+    /**
+     * Settles with the app's exit code when it ends: 0 from `stop`, or 130 from Ctrl+C. Once
+     * called, a Ctrl+C nothing takes stops the app instead of exiting the process.
+     */
+    wait,
     redraw: () => loop.frame.redraw(),
     /** Draws now what changed, instead of on the next turn of the event loop. */
     settle: paint,
@@ -593,7 +622,11 @@ function runApp(options: AppOptions) {
         return
       }
       if (matchesShortcut(item, "ctrl+c")) {
-        exit(130)
+        if (waiting) {
+          end(130)
+        } else {
+          exit(130)
+        }
       } else if (matchesShortcut(item, "ctrl+z")) {
         terminal?.suspend()
       }
