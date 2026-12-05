@@ -348,7 +348,8 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
   /** Presses one key by its shortcut: `"down"`, `"enter"`, `"ctrl+k"`, `"x"`. */
   function press(shortcut: string) {
     const parts = shortcut.split("+")
-    const name = parts[parts.length - 1]
+    const last = parts[parts.length - 1]
+    const name = last === "space" ? " " : last
     const single = name.length === 1
     return key({
       name: single ? "char" : (name as Key["name"]),
