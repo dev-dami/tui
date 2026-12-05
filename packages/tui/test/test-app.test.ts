@@ -1,6 +1,16 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { createTestApp, drawShader, Listbox, rgb, ScrollArea, split, text } from "../src/index.ts"
+import {
+  createKeyReader,
+  createTestApp,
+  drawShader,
+  type Key,
+  Listbox,
+  rgb,
+  ScrollArea,
+  split,
+  text,
+} from "../src/index.ts"
 
 const fruits = ["apple", "banana", "cherry"].map((value) => ({ value, label: value }))
 
@@ -76,4 +86,38 @@ test("a test app's cells say how they're drawn", () => {
   assert.equal(app.cell(0, 1).bg, "#ff0000")
   // Off the screen: nothing.
   assert.equal(app.cell(40, 0).text, "")
+})
+
+test('press("space") sends the key a terminal sends for Space', () => {
+  const seen: Key[] = []
+  const app = createTestApp({
+    columns: 10,
+    rows: 1,
+    view: () => {},
+    keys: (item) => {
+      seen.push(item)
+      return true
+    },
+  })
+  app.press("space")
+  app.type(" ")
+  app.press("ctrl+space")
+  app.press("shift+space")
+  const [pressed, typed, ctrl, shift] = seen
+  const [real] = createKeyReader().read(" ")
+  for (const item of [pressed, typed]) {
+    assert.equal(item.name, real.name)
+    assert.equal(item.text, real.text)
+    assert.equal(item.base, real.base)
+  }
+  assert.equal(pressed.name, "char")
+  assert.equal(pressed.text, " ")
+  assert.equal(pressed.base, "space")
+  assert.ok(ctrl.ctrl && !ctrl.shift)
+  assert.ok(shift.shift && !shift.ctrl)
+  for (const item of [ctrl, shift]) {
+    assert.equal(item.name, "char")
+    assert.equal(item.text, " ")
+    assert.equal(item.base, "space")
+  }
 })
