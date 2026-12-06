@@ -9,6 +9,7 @@ import {
   Input,
   Listbox,
   split,
+  text,
 } from "../src/index.ts"
 
 const files = [
@@ -102,6 +103,82 @@ test("a secret component's values read redacted", () => {
   const result = agent.act({ steps: [{ ref: "token", action: "setValue", args: ["other"] }] })
   assert.equal(result.ok, true)
   assert.deepEqual(result.changes, [{ ref: "token", key: "value", value: "[redacted]" }])
+})
+
+test("a snapshot masks secret text and blanks hidden text, while the screen keeps it", () => {
+  const app = createTestApp({
+    columns: 20,
+    rows: 4,
+    view: (frame: Frame) => {
+      Input.Root(frame, { id: "public", defaultValue: "public" }, (root) =>
+        Input.Field(root, { x: 0, y: 0, columns: 20, rows: 1 }),
+      )
+      Input.Root(frame, { id: "secret", agent: "secret", defaultValue: "s3cret" }, (root) =>
+        Input.Field(root, { x: 0, y: 1, columns: 8, rows: 1 }),
+      )
+      Input.Root(frame, { id: "hidden", agent: "hidden", defaultValue: "gone" }, (root) =>
+        Input.Field(root, { x: 0, y: 2, columns: 6, rows: 1 }),
+      )
+    },
+  })
+  const { screen } = createAgent(app).snapshot()
+  assert.equal(screen[0], "public")
+  assert.equal(screen[1], "########")
+  assert.equal(screen[2], "")
+  assert.equal(JSON.stringify(screen).includes("s3cret"), false)
+  assert.equal(JSON.stringify(screen).includes("gone"), false)
+  assert.deepEqual(app.screen().slice(0, 3), ["public", "s3cret", "gone"])
+})
+
+test("a snapshot rounds a secret part's fractional rect out to whole cells", () => {
+  const app = createTestApp({
+    columns: 12,
+    rows: 2,
+    view: (frame: Frame) =>
+      Input.Root(frame, { id: "secret", agent: "secret", defaultValue: "s3cret" }, (root) =>
+        Input.Field(root, { x: 0.5, y: 0.25, columns: 7, rows: 0.25 }),
+      ),
+  })
+  const { screen } = createAgent(app).snapshot()
+  assert.equal(screen[0], "########", "the cell it starts in and the half cell after it")
+  assert.equal(JSON.stringify(screen).includes("s3cret"), false)
+  assert.equal(app.screen()[0], "s3cret")
+})
+
+test("a snapshot covers the row a negative fractional origin draws", () => {
+  const app = createTestApp({
+    columns: 12,
+    rows: 2,
+    view: (frame: Frame) =>
+      Input.Root(frame, { id: "secret", agent: "secret", defaultValue: "s3cret" }, (root) =>
+        Input.Field(root, { x: -0.5, y: -0.5, columns: 7, rows: 0.25 }),
+      ),
+  })
+  const { screen } = createAgent(app).snapshot()
+  assert.equal(screen[0], "#######", "the renderer draws row 0, so row 0 is private")
+  assert.equal(JSON.stringify(screen).includes("s3cret"), false)
+  assert.equal(app.screen()[0], "s3cret")
+})
+
+test("a private cell beside a wide character masks or blanks the whole character", () => {
+  const app = createTestApp({
+    columns: 10,
+    rows: 2,
+    view: (frame: Frame) => {
+      text(frame, 0, 0, "漢x")
+      text(frame, 0, 1, "漢x")
+      Input.Root(frame, { id: "hidden", agent: "hidden" }, (root) =>
+        Input.Field(root, { x: 1, y: 0, columns: 1, rows: 1 }),
+      )
+      Input.Root(frame, { id: "secret", agent: "secret" }, (root) =>
+        Input.Field(root, { x: 1, y: 1, columns: 1, rows: 1 }),
+      )
+    },
+  })
+  const { screen } = createAgent(app).snapshot()
+  assert.equal(screen[0], "  x", "a hidden second cell blanks the whole character")
+  assert.equal(screen[1], "##x", "a secret second cell masks the whole character")
+  assert.deepEqual(app.screen().slice(0, 2), ["漢x", "漢x"])
 })
 
 test("act runs steps through actions and keys, and its changes report the agent", () => {

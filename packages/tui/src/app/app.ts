@@ -448,6 +448,7 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     frame.traps.length = 0
     frame.trapIds.length = 0
     frame.agents.length = 0
+    frame.privateParts.length = 0
     frame.regions.length = 0
     frame.owner = ""
     frame.animating = false

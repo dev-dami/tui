@@ -1,4 +1,5 @@
 import type { Frame } from "../app/frame.ts"
+import { cellText } from "../cells/cells.ts"
 import {
   type AgentChange,
   type AgentEntry,
@@ -45,7 +46,10 @@ interface AgentComponent {
  */
 interface AgentSnapshot {
   components: AgentComponent[]
-  /** The screen, line by line, without trailing spaces. */
+  /**
+   * The screen, line by line, without trailing spaces: the cells under a secret part read as `#`,
+   * and the cells under a hidden part read as spaces.
+   */
   screen: string[]
 }
 
@@ -87,7 +91,73 @@ interface AgentResult {
 }
 
 const REDACTED = "[redacted]"
+const MASK = "#"
 const BUILT_IN = ["focus", "press", "type"]
+
+/**
+ * The screen as text, with the cells under a secret part masked and the cells under a hidden part
+ * blanked. Only the snapshot is changed; the app's own screen keeps what it draws.
+ */
+function screenFor(frame: Frame) {
+  const { cells, privateParts } = frame
+  const { columns, rows } = cells
+  const privacy = new Uint8Array(columns * rows)
+  for (const part of privateParts) {
+    const level = part.privacy === "hidden" ? 2 : 1
+    // Outward, then clipped to the screen: cover every cell the rect touches.
+    const left = Math.max(0, Math.floor(part.rect.x))
+    let top = Math.max(0, Math.floor(part.rect.y))
+    const right = Math.min(columns, Math.ceil(part.rect.x + part.rect.columns))
+    let bottom = Math.min(rows, Math.ceil(part.rect.y + part.rect.rows))
+    // The renderer starts at `y | 0` and draws each row at `y + row`, so a negative fraction can
+    // draw rows that the rounded rect ends above.
+    const count = Math.max(1, Math.ceil(part.rect.rows))
+    const first = part.rect.y | 0
+    const last = (part.rect.y + count - 1) | 0
+    if (last >= 0 && first < rows) {
+      top = Math.min(top, Math.max(0, first))
+      bottom = Math.max(bottom, Math.min(rows, last + 1))
+    }
+    for (let y = top; y < bottom; y++) {
+      const row = y * columns
+      for (let x = left; x < right; x++) {
+        const at = row + x
+        if (level > (privacy[at] ?? 0)) {
+          privacy[at] = level
+        }
+      }
+    }
+  }
+  const lines: string[] = []
+  for (let y = 0; y < rows; y++) {
+    let line = ""
+    const row = y * columns
+    for (let x = 0; x < columns; x++) {
+      const at = row + x
+      const width = cells.widths[at] ?? 1
+      if (width === 0) {
+        continue
+      }
+      // A wide character is one glyph over two cells: any private cell under it covers it whole.
+      let level = privacy[at] ?? 0
+      for (let step = 1; step < width && x + step < columns; step++) {
+        const inside = privacy[at + step] ?? 0
+        if (inside > level) {
+          level = inside
+        }
+      }
+      if (level === 2) {
+        line += " ".repeat(width)
+      } else if (level === 1) {
+        line += MASK.repeat(width)
+      } else {
+        line += cellText(cells, at)
+      }
+    }
+    lines.push(line.trimEnd())
+  }
+  return lines
+}
 
 function redact(state: Record<string, AgentValue>) {
   const out: Record<string, AgentValue> = {}
@@ -126,7 +196,8 @@ function describe(entry: AgentEntry, focused: string): AgentComponent {
  * `act` runs steps through each component's own actions or its keys. Every change reports the
  * source `"agent"` to the component's change callback, so the app can tell, and `allow` can
  * refuse a step before it runs. Components drawn with `agent: "hidden"` aren't listed, and the
- * values of ones with `agent: "secret"` read `"[redacted]"`.
+ * values of ones with `agent: "secret"` read `"[redacted]"`. In a snapshot's `screen`, the cells
+ * under a secret part read as `#`, and the cells under a hidden part read as spaces.
  *
  * @example
  * const agent = createAgent(app)
@@ -151,7 +222,7 @@ function createAgent(app: AgentApp, options: { allow?: (action: AgentAction) => 
     const focused = focusedRoot()
     return {
       components: list.map((entry) => describe(entry, focused)),
-      screen: app.screen(),
+      screen: screenFor(app.frame),
     }
   }
 
