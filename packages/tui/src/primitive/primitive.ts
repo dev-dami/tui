@@ -132,6 +132,20 @@ interface Controllable<T> {
   set: (value: T, reason: string, key: Key | null) => boolean
 }
 
+// Whether a controlled value changed since the last frame was drawn: its new props exist only
+// after the view runs, so a key after it draws first.
+let controlledChanged = false
+
+/**
+ * Takes whether a controlled value changed since the last call, and clears it.
+ * @internal
+ */
+function takeControlledChange() {
+  const changed = controlledChanged
+  controlledChanged = false
+  return changed
+}
+
 /**
  * The `value`, `defaultValue` and `onValueChange` contract, for one value of a component.
  * @experimental
@@ -154,8 +168,11 @@ function controllable<Props, T extends AgentValue>(
     if (details.canceled) {
       return false
     }
-    if (read(context.props()) === undefined) {
+    const given = read(context.props())
+    if (given === undefined) {
       stored = value
+    } else if (given !== value) {
+      controlledChanged = true
     }
     agentChanges?.push({ ref: context.id, key: name, value })
     context.redraw()
@@ -530,4 +547,5 @@ export {
   type PrimitiveContext,
   type RootFunction,
   type RootProps,
+  takeControlledChange,
 }

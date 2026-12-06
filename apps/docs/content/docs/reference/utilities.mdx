@@ -39,7 +39,8 @@ See [Keybindings](/docs/concepts/keybindings) for the binding fields and an exam
 
 | Option      | Description                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------------- |
-| `onKey`     | Gets every key, paste, and reply, except the terminal's pixel-size answers.                             |
+| `onKey`     | Gets every key, paste, and reply one at a time, except the terminal's pixel-size answers.               |
+| `onKeys`    | Gets each read's keys together, in order, except the pixel-size answers; `onKey` is the fallback.       |
 | `onResize`  | Called with `{ columns, rows }` when the terminal changes size.                                         |
 | `onPixels`  | Called with the size of one cell and of the screen in pixels, as the terminal reports them.             |
 | `inline`    | Keeps the main screen and draws in the rows below the cursor.                                           |

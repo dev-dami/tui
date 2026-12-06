@@ -6,7 +6,7 @@ type: reference
 
 ## runApp
 
-`runApp(options)` starts an app in the terminal and returns immediately. The app runs until it calls `stop` or `exit`, or until Ctrl+C when nothing else takes the key. A timer or other code that changes the app's state calls `app.redraw()` to draw the change. Redraws are coalesced: any number of changes in one turn of the event loop draw one frame.
+`runApp(options)` starts an app in the terminal and returns immediately. The app runs until it calls `stop` or `exit`, or until Ctrl+C when nothing else takes the key. A timer or other code that changes the app's state calls `app.redraw()` to draw the change. Redraws are coalesced: any number of changes in one turn of the event loop draw one frame. The keys from one terminal read apply in order, and a run that only moves a cursor, a selection, or a viewport draws once.
 
 ```ts
 import { runApp, text } from "tui"
@@ -90,7 +90,7 @@ console.log(`The app stopped with ${code}. The terminal is back.`)
 | `graphics()`                     | What images sent the terminal, and empties it.                                                                                         |
 | `settle()`                       | Draws now what changed.                                                                                                                |
 
-Each key is drawn before the next one is sent, as a terminal would show it.
+Each `input` is one read from the terminal: a key that types or acts draws before the next key, while a run that only moves draws once at the end.
 
 ## Frame
 

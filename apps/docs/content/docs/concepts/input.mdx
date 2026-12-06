@@ -4,7 +4,7 @@ description: Read keys, shortcuts, pastes, the mouse, and held keys.
 type: conceptual
 ---
 
-`runApp` sends a key to the focused part first, then to the app's `keys` callback. The callback returns `true` when it handled the key. `bindTerminal` gives every key to its `onKey` callback instead.
+`runApp` sends a key to the focused part first, then to the app's `keys` callback. The callback returns `true` when it handled the key. A terminal read can carry several keys: they arrive in order, and a run that only moves a cursor, a selection, or a viewport draws once. `bindTerminal` gives every key to its `onKey` callback instead, or a read's keys together to `onKeys`.
 
 <LiveExample
   name="keys"

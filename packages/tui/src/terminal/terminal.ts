@@ -52,10 +52,16 @@ interface PixelSize {
 /** @experimental */
 interface TerminalOptions {
   /**
-   * Gets every key, paste and reply, except the answers to the terminal's pixel-size questions,
-   * which `onPixels` reports.
+   * Gets every key, paste, and reply, one at a time, except the answers to the terminal's
+   * pixel-size questions, which `onPixels` reports.
    */
   onKey: (key: Key) => void
+  /**
+   * Gets every key one read from the terminal produced, in order, except the pixel-size answers:
+   * an app can draw once for a read that only moved a cursor, a selection, or a viewport. When it
+   * isn't given, `onKey` gets the keys one at a time instead.
+   */
+  onKeys?: (keys: Key[]) => void
   /** Where keys come from: stdin by default. */
   input?: TerminalInput
   /** Where frames and control sequences go: stdout by default. */
@@ -339,29 +345,52 @@ function bindTerminal(options: TerminalOptions) {
       flushTimer = setTimeout(() => {
         flushTimer = null
         if (bound) {
-          for (const item of reader.flush()) {
-            deliver(item)
-          }
+          deliver(reader.flush())
         }
       }, delay)
     }
   }
-  /** Gives a key to the app, or keeps the terminal's answer about its pixels to itself. */
-  function deliver(item: Key) {
-    if (item.name === "reply" && item.text.startsWith("[") && item.text.endsWith("t")) {
-      if (readPixels(item.text)) {
-        return
+  /** Keeps the terminal's answer about its pixels to itself; true when the key was one. */
+  function readReply(item: Key) {
+    return (
+      item.name === "reply" &&
+      item.text.startsWith("[") &&
+      item.text.endsWith("t") &&
+      readPixels(item.text)
+    )
+  }
+  /**
+   * Gives a read's keys to the app, without the pixel-size answers: together when it takes
+   * batches, else one at a time.
+   */
+  function deliver(keys: Key[]) {
+    let kept: Key[] | null = null
+    for (let index = 0; index < keys.length; index++) {
+      if (readReply(keys[index])) {
+        if (!kept) {
+          kept = keys.slice(0, index)
+        }
+      } else if (kept) {
+        kept.push(keys[index])
       }
     }
-    options.onKey(item)
+    const out = kept ?? keys
+    if (out.length === 0) {
+      return
+    }
+    if (options.onKeys) {
+      options.onKeys(out)
+    } else {
+      for (const item of out) {
+        options.onKey(item)
+      }
+    }
   }
   const onData = (chunk: Uint8Array) => {
     if (!bound) {
       return
     }
-    for (const item of reader.read(decoder.decode(chunk, { stream: true }))) {
-      deliver(item)
-    }
+    deliver(reader.read(decoder.decode(chunk, { stream: true })))
     scheduleFlush()
   }
   const onResize = () => {

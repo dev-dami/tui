@@ -210,6 +210,33 @@ test("giving back a stream with the mouse and key events puts every mode back", 
   }
 })
 
+test("a read's keys arrive together when the terminal gives them, and one at a time otherwise", () => {
+  const stream = fakeTerminal()
+  const batched: string[][] = []
+  const single: string[] = []
+  const terminal = bindTerminal({
+    input: stream.input,
+    output: stream.output,
+    onKey: (key) => single.push(key.name),
+    onKeys: (keys) => batched.push(keys.map((key) => key.name)),
+  })
+  stream.send("\x1b[A\x1b[B\x1b[B")
+  assert.deepEqual(batched, [["up", "down", "down"]])
+  assert.deepEqual(single, [])
+  terminal.restore()
+
+  const fallback = fakeTerminal()
+  const received: string[] = []
+  const plain = bindTerminal({
+    input: fallback.input,
+    output: fallback.output,
+    onKey: (key) => received.push(key.name),
+  })
+  fallback.send("\x1b[A\x1b[B\x1b[B")
+  assert.deepEqual(received, ["up", "down", "down"])
+  plain.restore()
+})
+
 test("a suspended app puts the stream back, and takes it again on resume", async () => {
   const stream = fakeTerminal()
   const original = process.kill
