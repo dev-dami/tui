@@ -9,6 +9,7 @@ import {
   ScrollArea,
   split,
   text,
+  truncate,
 } from "../packages/tui/src/index.ts"
 
 // A log of a million lines to start with, and two thousand more a second.
@@ -137,8 +138,12 @@ function view(frame: Frame) {
   const status = query
     ? `${commas(filter.count)} of ${commas(lines.length)} lines${searching}`
     : `${commas(lines.length)} lines, the first million made in ${made} ms`
-  text(frame, 0, footer.y, `${status} · ${frame.fps} fps`, theme.muted)
+  // The rate counts the frames of the last second: until a second has passed, it would read low.
+  const rate = frame.time > 1000 ? ` · ${Math.min(60, frame.fps)} fps` : ""
   const hint = "↑↓ pgup pgdn scroll · esc clear"
+  // The keys keep their place at the right; the status gives way to them, with an ellipsis.
+  const room = footer.columns - hint.length - 2
+  text(frame, 0, footer.y, truncate(`${status}${rate}`, Math.max(0, room)), theme.muted)
   text(frame, footer.columns - hint.length, footer.y, hint, theme.muted)
 }
 

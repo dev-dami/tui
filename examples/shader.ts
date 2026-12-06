@@ -126,7 +126,9 @@ function view(frame: Frame) {
   cosB = Math.cos(time * 1.1)
   const name = SCENES[scene] ?? "torus"
   drawShader(frame, stage, name === "plasma" ? plasma : name === "tunnel" ? tunnel : torus)
-  const label = `${name} · ${width}×${height} pixels · ${frame.fps} fps`
+  // The rate counts the frames of the last second: until a second has passed, it would read low.
+  const rate = frame.time > 1000 ? ` · ${Math.min(60, frame.fps)} fps` : ""
+  const label = `${name} · ${width}×${height} pixels${rate}`
   text(frame, 1, footer.y, label, frame.theme.muted)
   text(frame, footer.columns - 18, footer.y, "tab next · q quit", frame.theme.muted)
 }

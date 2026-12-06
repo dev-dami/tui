@@ -504,8 +504,12 @@ function view(frame: Frame) {
   }
 
   text(frame, 2, footer.y, "←→ turn · space pauses · q quits", muted)
-  const told = `${width}×${height} pixels · ${frame.fps} fps`
-  text(frame, footer.columns - told.length - 2, footer.y, told, muted)
+  // The rate counts the frames of the last second: until a second has passed, it would read low.
+  const rate = frame.time > 1000 ? ` · ${Math.min(60, frame.fps)} fps` : ""
+  const told = `${width}×${height} pixels${rate}`
+  // Where it starts once the rate shows, so the size doesn't move when it does.
+  const start = footer.columns - `${width}×${height} pixels · 60 fps`.length - 2
+  text(frame, start, footer.y, told, muted)
 }
 
 runApp({

@@ -8,6 +8,7 @@ import {
   split,
   text,
   type Transition,
+  truncate,
 } from "../packages/tui/src/index.ts"
 
 // A service's dashboard, on numbers it makes up. Everything but the text is drawn a pixel at a
@@ -154,9 +155,21 @@ function mark(frame: Frame, x: number, row: number, glyph: number, color: number
   setCell(frame.cells, x, row, glyph, frame.styles.rgb(color, under))
 }
 
-function glow(x: number, y: number, radius: number, color: number, strength: number) {
-  for (let py = Math.floor(y - radius); py <= y + radius; py++) {
-    for (let px = Math.floor(x - radius); px <= x + radius; px++) {
+/** A soft round light at a point, kept inside `clip`'s pixels (left and top in, right and bottom out). */
+function glow(
+  x: number,
+  y: number,
+  radius: number,
+  color: number,
+  strength: number,
+  clip: { left: number; top: number; right: number; bottom: number },
+) {
+  const top = Math.max(clip.top, Math.floor(y - radius))
+  const bottom = Math.min(clip.bottom - 1, y + radius)
+  const left = Math.max(clip.left, Math.floor(x - radius))
+  const right = Math.min(clip.right - 1, x + radius)
+  for (let py = top; py <= bottom; py++) {
+    for (let px = left; px <= right; px++) {
       const share = 1 - Math.hypot(px - x, py + 0.5 - y) / radius
       if (share > 0) {
         dot(px, py, color, strength * share * share)
@@ -430,10 +443,12 @@ function cardPixels(frame: Frame, rect: Rect, item: Metric) {
   item.value = item.places ? shown.toFixed(item.places) : commas(shown)
   digits(rect.x + 2, (rect.y + 3) * 2, item.value, WHITE)
   const left = rect.x + 25
-  const width = rect.x + rect.columns - left
+  // A column short of the card's edge, so the line stays inside its cut corners.
+  const width = rect.x + rect.columns - 1 - left
   const top = (rect.y + 2) * 2
   const height = (rect.y + rect.rows) * 2 - top
-  if (width < 6) {
+  // Narrower than this, a sparkline is a few faint blocks rather than a line: leave it out.
+  if (width < 8) {
     return
   }
   let low = Infinity
@@ -448,7 +463,7 @@ function cardPixels(frame: Frame, rect: Rect, item: Metric) {
     const value = sample(item.history, width - 1 - x)
     heights[x] = top + height - 2 - ((value - low) / range) * (height - 4)
   }
-  curve(left, top, width, height, item.color, 0.45, 10)
+  curve(left, top, width, height, item.color, 0.45, Math.min(10, width >> 2))
 }
 
 function cardText(frame: Frame, rect: Rect, item: Metric, look: ReturnType<typeof makeInks>) {
@@ -574,10 +589,6 @@ function chartPixels(frame: Frame, rect: Rect) {
   }
   scale.to(Math.ceil((most * 1.1) / 400) * 400)
   plot.peak = scale.update(frame)
-  for (let line = 0; line < 4; line++) {
-    const y = top + Math.round(((height * line) / 4) * 0.5) * 2
-    block(left, y, left + width, y + 1, GRID)
-  }
   for (let x = 0; x < width; x++) {
     heights[x] = level(sample(requests.history, width - 1 - x))
   }
@@ -586,6 +597,7 @@ function chartPixels(frame: Frame, rect: Rect) {
     heights[x] = level(sample(hits, width - 1 - x))
   }
   curve(left, top, width, height, TEAL, 0.34)
+  const inside = { left, top, right: left + width, bottom: top + height }
 
   // The pointer's column, or one that drifts until the pointer has moved.
   const pointer = frame.pointer
@@ -596,15 +608,15 @@ function chartPixels(frame: Frame, rect: Rect) {
     at = -1
   }
   marks.edge = level(sample(requests.history, 0))
-  glow(left + width - 1, marks.edge, 4 + 2 * Math.sin(frame.time / 300), BLUE, 0.8)
+  glow(left + width - 1, marks.edge, 4 + 2 * Math.sin(frame.time / 300), BLUE, 0.8, inside)
   if (at < 0) {
     return
   }
   plot.at = at
   marks.upper = level(sample(requests.history, width - 1 - at))
   marks.lower = level(sample(hits, width - 1 - at))
-  glow(left + at, marks.upper, 4, WHITE, 0.45)
-  glow(left + at, marks.lower, 4, WHITE, 0.45)
+  glow(left + at, marks.upper, 4, WHITE, 0.45, inside)
+  glow(left + at, marks.lower, 4, WHITE, 0.45, inside)
   plot.tipX = at + 28 < width ? left + at + 3 : left + at - 26
   plot.tipY = Math.max(rect.y + 3, Math.min(rect.y + rect.rows - 8, (marks.upper >> 1) - 5))
   block(plot.tipX, plot.tipY * 2, plot.tipX + 24, (plot.tipY + 4) * 2, RAISED)
@@ -833,8 +845,9 @@ function deployText(frame: Frame, rect: Rect, look: ReturnType<typeof makeInks>)
     if (wide) {
       text(frame, rect.x + 27, y, item.branch, look.blue, rect)
       text(frame, rect.x + 47, y, item.commit, look.faint, rect)
-      const room = { x: rect.x, y, columns: rect.columns - 32, rows: 1 }
-      text(frame, rect.x + 57, y, item.message, look.muted, room)
+      // Up to a gap before the build's bar, cut with an ellipsis rather than mid-word.
+      const room = rect.columns - 90
+      text(frame, rect.x + 57, y, truncate(item.message, room), look.muted, rect)
     }
   })
 }
@@ -918,10 +931,11 @@ function view(frame: Frame) {
     text(frame, 45, header.y, "Deployments", look.bare)
     text(frame, 59, header.y, "Firewall", look.bare)
   }
-  const rate = `${frame.fps} fps`
+  // The rate counts the frames of the last second: until a second has passed, it would read low.
+  const rate = frame.time > 1000 ? `${Math.min(60, frame.fps)} fps` : ""
   const status = "All systems normal"
   text(frame, columns - rate.length - 2, header.y, rate, look.bareFaint)
-  const live = columns - rate.length - status.length - 5
+  const live = columns - "60 fps".length - status.length - 5
   text(frame, live - 2, header.y, Math.floor(frame.time / 600) % 2 ? "●" : "○", look.bareGreen)
   text(frame, live, header.y, status, look.bare)
 

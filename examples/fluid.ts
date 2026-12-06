@@ -293,7 +293,8 @@ function view(frame: Frame) {
   const muted = frame.styles.style(frame.theme.muted)
   text(frame, 1, header.y, "≋ fluid", { fg: "#ff5fd2", bold: true })
   text(frame, 10, header.y, `${width}×${height} pixels, solved every frame`, muted)
-  const rate = `${frame.fps} fps`
+  // The rate counts the frames of the last second: until a second has passed, it would read low.
+  const rate = frame.time > 1000 ? `${Math.min(60, frame.fps)} fps` : ""
   text(frame, header.columns - rate.length - 1, header.y, rate, muted)
   text(frame, 1, footer.y, "move the pointer to stir · space clears · q quits", muted)
 }

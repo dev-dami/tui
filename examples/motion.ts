@@ -84,7 +84,9 @@ function view(frame: Frame) {
   if (deltas.length > frame.rect.columns) {
     deltas.shift()
   }
-  const label = `${frame.fps} fps`
+  // The rate counts the frames of the last second: until a second has passed, it would read low.
+  const measured = frame.time > 1000 ? Math.min(FPS, frame.fps) : 0
+  const label = measured ? `${measured} fps` : "– fps"
   text(frame, 0, footer.y, label, frame.theme.muted)
   drawMeter(
     frame,
@@ -94,7 +96,7 @@ function view(frame: Frame) {
       columns: Math.max(0, footer.columns - label.length - 1),
       rows: 1,
     },
-    frame.fps / FPS,
+    measured / FPS,
   )
   drawSparkline(frame, { ...footer, y: footer.y + 1, rows: 1 }, deltas, { max: 50 })
 }

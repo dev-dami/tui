@@ -478,8 +478,12 @@ function view(frame: Frame) {
   const alone = camera.idle >= 5000
   const state = alone ? "walking by itself · press an arrow to take over" : "←→ turn · ↑↓ walk"
   text(frame, 2, footer.y, state, muted, footer)
-  const label = `${width}×${height} pixels · ${frame.fps} fps`
-  text(frame, footer.columns - label.length - 2, footer.y, label, muted, footer)
+  // The rate counts the frames of the last second: until a second has passed, it would read low.
+  const rate = frame.time > 1000 ? ` · ${Math.min(60, frame.fps)} fps` : ""
+  const label = `${width}×${height} pixels${rate}`
+  // Where it starts once the rate shows, so the size doesn't move when it does.
+  const at = footer.columns - `${width}×${height} pixels · 60 fps`.length - 2
+  text(frame, at, footer.y, label, muted, footer)
 }
 
 runApp({
