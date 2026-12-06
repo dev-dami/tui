@@ -4,6 +4,7 @@ export const examples: Record<string, () => Promise<unknown>> = {
   counter: () => import("../../../snippets/counter.ts"),
   listbox: () => import("../../../snippets/listbox.ts"),
   table: () => import("../../../snippets/table.ts"),
+  tree: () => import("../../../snippets/tree.ts"),
   chat: () => import("../../../snippets/chat.ts"),
   shader: () => import("../../../snippets/guide-graphics.ts"),
   spring: () => import("../../../snippets/guide-motion-1.ts"),

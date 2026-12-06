@@ -1,0 +1,302 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { createAgent } from "../src/agent/agent.ts"
+import { createTestApp, flattenTree, type Frame, Tree, type TreeItem } from "../src/index.ts"
+
+const items: readonly TreeItem[] = [
+  {
+    value: "a",
+    label: "Alpha",
+    children: [
+      { value: "a1", label: "One" },
+      { value: "a2", label: "Two", children: [{ value: "a2x", label: "Deep" }] },
+    ],
+  },
+  { value: "b", label: "Beta", children: [{ value: "b1", label: "Bee" }] },
+]
+
+function view(defaultProps: Partial<Parameters<typeof Tree.Root>[1]> = {}) {
+  return (frame: Frame) =>
+    Tree.Root(frame, { items, defaultExpanded: [], ...defaultProps }, (root) =>
+      Tree.Content(root, frame.rect),
+    )
+}
+
+test("the keys expand, collapse and move through the visible rows", () => {
+  const changes: string[] = []
+  const app = createTestApp({
+    columns: 20,
+    rows: 8,
+    view: view({
+      onExpandedChange: (expanded, details) =>
+        changes.push(`${expanded.join(",")} ${details.reason}`),
+    }),
+  })
+  assert.equal(app.focused(), "tree/content")
+  assert.deepEqual(app.screen().slice(0, 2), ["▸ Alpha", "▸ Beta"])
+
+  app.press("right")
+  assert.deepEqual(app.screen().slice(0, 4), ["▾ Alpha", "    One", "  ▸ Two", "▸ Beta"])
+  assert.deepEqual(changes, ["a list-navigation"])
+
+  app.press("right")
+  app.press("right")
+  app.press("down")
+  app.press("right")
+  assert.deepEqual(app.screen().slice(0, 5), [
+    "▾ Alpha",
+    "    One",
+    "  ▾ Two",
+    "      Deep",
+    "▸ Beta",
+  ])
+
+  app.press("down")
+  app.press("left")
+  app.press("left")
+  assert.deepEqual(app.screen().slice(0, 4), ["▾ Alpha", "    One", "  ▸ Two", "▸ Beta"])
+  app.press("left")
+  app.press("left")
+  assert.deepEqual(app.screen().slice(0, 2), ["▸ Alpha", "▸ Beta"])
+})
+
+test("a controlled expanded prop wins, and its callback reports the reason", () => {
+  const changes: string[] = []
+  let stored = ""
+  const app = createTestApp({
+    columns: 20,
+    rows: 8,
+    view: (frame) =>
+      Tree.Root(
+        frame,
+        {
+          items,
+          expanded: ["a"],
+          onExpandedChange: (expanded, details) =>
+            changes.push(`${expanded.join(",")} ${details.reason}`),
+        },
+        (root) => {
+          stored = root.state.expanded.get().join(",")
+          Tree.Content(root, frame.rect)
+        },
+      ),
+  })
+  assert.deepEqual(app.screen().slice(0, 4), ["▾ Alpha", "    One", "  ▸ Two", "▸ Beta"])
+  app.press("left")
+  assert.deepEqual(changes, [" list-navigation"])
+  assert.equal(stored, "a")
+  assert.deepEqual(app.screen().slice(0, 4), ["▾ Alpha", "    One", "  ▸ Two", "▸ Beta"])
+})
+
+test("a controlled selected value wins, and its callback reports the reason", () => {
+  const changes: string[] = []
+  let stored = ""
+  const app = createTestApp({
+    columns: 20,
+    rows: 8,
+    view: (frame) =>
+      Tree.Root(
+        frame,
+        {
+          items,
+          defaultExpanded: ["a"],
+          defaultHighlighted: "a1",
+          value: "a1",
+          onValueChange: (value, details) =>
+            changes.push(`${value} ${details.reason} ${details.source}`),
+        },
+        (root) => {
+          stored = root.state.value.get()
+          Tree.Content(root, frame.rect)
+        },
+      ),
+  })
+  app.press("down")
+  app.press("enter")
+  assert.deepEqual(changes, ["a2 item-press keyboard"])
+  assert.equal(stored, "a1")
+  assert.equal(app.cell(4, 1).bold, true)
+  assert.equal(app.cell(4, 2).bold, false)
+})
+
+test("typeahead and the page keys follow the visible rows", () => {
+  const picked: string[] = []
+  const app = createTestApp({
+    columns: 20,
+    rows: 8,
+    view: (frame) =>
+      Tree.Root(
+        frame,
+        {
+          items,
+          defaultExpanded: ["a"],
+          onValueChange: (value) => picked.push(value),
+        },
+        (root) => Tree.Content(root, frame.rect),
+      ),
+  })
+  app.press("end")
+  app.press("pageup")
+  app.press("down")
+  assert.equal(app.screen()[0], "▾ Alpha")
+  app.type("t")
+  assert.equal(app.screen()[2], "  ▸ Two")
+  app.press("enter")
+  app.press("left")
+  app.press("left")
+  app.type("d")
+  app.press("enter")
+  app.type("b")
+  app.press("enter")
+  assert.deepEqual(picked, ["a2", "a", "b"])
+})
+
+test("a click on the marker toggles, and a click on the row selects", () => {
+  const expansions: string[] = []
+  const picked: string[] = []
+  const app = createTestApp({
+    mouse: true,
+    columns: 20,
+    rows: 8,
+    view: (frame) =>
+      Tree.Root(
+        frame,
+        {
+          items,
+          defaultExpanded: ["a"],
+          onExpandedChange: (expanded, details) =>
+            expansions.push(`${expanded.join(",")} ${details.reason}`),
+          onValueChange: (value, details) => picked.push(`${value} ${details.reason}`),
+        },
+        (root) => Tree.Content(root, frame.rect),
+      ),
+  })
+  app.click(0, 0)
+  assert.deepEqual(app.screen().slice(0, 2), ["▸ Alpha", "▸ Beta"])
+  assert.deepEqual(expansions, [" item-press"])
+  assert.deepEqual(picked, [])
+
+  app.click(0, 0)
+  assert.deepEqual(app.screen().slice(0, 4), ["▾ Alpha", "    One", "  ▸ Two", "▸ Beta"])
+  assert.deepEqual(picked, [])
+
+  const beta = app.find("Beta")
+  app.click(beta?.x ?? 0, beta?.y ?? 0)
+  assert.deepEqual(picked, ["b item-press"])
+
+  const one = app.find("One")
+  app.click(one?.x ?? 0, one?.y ?? 0)
+  assert.deepEqual(picked, ["b item-press", "a1 item-press"])
+})
+
+test("a thousand nodes draw only the rows in view, and scroll to the selection", () => {
+  const many: readonly TreeItem[] = Array.from({ length: 10 }, (_rootIndex, rootIndex) => ({
+    value: `root${rootIndex}`,
+    label: `Root${rootIndex}`,
+    children: Array.from({ length: 99 }, (_, child) => ({
+      value: `root${rootIndex}c${child}`,
+      label: `Child${rootIndex}.${child}`,
+    })),
+  }))
+  const app = createTestApp({
+    columns: 30,
+    rows: 20,
+    view: (frame) =>
+      Tree.Root(frame, { items: many, defaultExpanded: many.map((item) => item.value) }, (root) =>
+        Tree.Content(root, frame.rect),
+      ),
+  })
+  assert.equal(
+    flattenTree(
+      many,
+      many.map((item) => item.value),
+    ).length,
+    1000,
+  )
+  const first = app.screen()
+  assert.equal(first.length, 20)
+  assert.equal(first[0], "▾ Root0")
+  assert.equal(first[19], "    Child0.18")
+
+  app.press("end")
+  const last = app.screen()
+  assert.equal(last.length, 20)
+  assert.equal(last[0], "    Child9.79")
+  assert.equal(last[19], "    Child9.98")
+
+  app.press("home")
+  app.type("root9")
+  assert.equal(app.screen()[19], "▾ Root9")
+})
+
+interface MutableItem {
+  value: string
+  label: string
+  children?: MutableItem[]
+}
+
+test("rows follow items, labels, children and controlled expansion changed in place", () => {
+  const list: MutableItem[] = [
+    { value: "a", label: "Alpha", children: [{ value: "a1", label: "One" }] },
+    { value: "b", label: "Beta" },
+  ]
+  const expanded = ["a"]
+  const picked: string[] = []
+  const app = createTestApp({
+    columns: 20,
+    rows: 8,
+    view: (frame) =>
+      Tree.Root(
+        frame,
+        { items: list, expanded, onValueChange: (value) => picked.push(value) },
+        (root) => Tree.Content(root, frame.rect),
+      ),
+  })
+  assert.deepEqual(app.screen().slice(0, 3), ["▾ Alpha", "    One", "  Beta"])
+
+  list[0]!.label = "Aardvark"
+  list[0]!.children!.push({ value: "a2", label: "Two" })
+  list.push({ value: "c", label: "Gamma", children: [{ value: "c1", label: "Child" }] })
+  expanded.push("c")
+  app.frame.redraw()
+  assert.deepEqual(app.screen().slice(0, 6), [
+    "▾ Aardvark",
+    "    One",
+    "    Two",
+    "  Beta",
+    "▾ Gamma",
+    "    Child",
+  ])
+
+  app.press("end")
+  app.press("enter")
+  app.press("home")
+  app.type("aard")
+  app.press("enter")
+  assert.deepEqual(picked, ["c1", "a"])
+})
+
+test("an agent selects and expands nodes by value", () => {
+  const app = createTestApp({
+    columns: 24,
+    rows: 8,
+    view: (frame) =>
+      Tree.Root(frame, { id: "files", items }, (root) => Tree.Content(root, frame.rect)),
+  })
+  const agent = createAgent(app)
+  const result = agent.act({
+    steps: [
+      { ref: "files", action: "expand", args: ["a"] },
+      { ref: "files", action: "select", args: ["a2"] },
+    ],
+  })
+  assert.equal(result.ok, true, result.error)
+  const tree = result.snapshot.components[0]
+  assert.deepEqual(tree?.state.expanded, ["a"])
+  assert.equal(tree?.state.value, "a2")
+  assert.deepEqual(
+    tree?.items.map((item) => item.value),
+    ["a", "a1", "a2", "b"],
+  )
+  assert.deepEqual(tree?.actions, ["select", "highlight", "expand", "collapse", "toggle"])
+})

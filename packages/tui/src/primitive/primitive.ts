@@ -108,6 +108,8 @@ interface PrimitiveContext<Props> {
   id: string
   /** The props it was drawn with last. */
   props: () => Props
+  /** The number of the frame being drawn: it changes every frame. */
+  generation: () => number
   /** The values of the items drawn in its last frame, in order. */
   items: () => readonly string[]
   /** An item's label, for typeahead; its value when it has none. */
@@ -311,6 +313,7 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
     const context: PrimitiveContext<Props> = {
       id,
       props: () => core.props,
+      generation: () => core.frame.generation,
       items: () => core.last,
       labelOf: (value) => core.labels.get(value) ?? value,
       press: (value, key) => {

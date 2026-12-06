@@ -23,6 +23,7 @@ A component is a `Root` plus one or more parts. Draw the root with the frame, it
 | `CheckboxGroup` | `Root`, `Content`         | Checks any number of items. Space checks or unchecks; Enter submits.                                |
 | `Tabs`          | `Root`, `List`            | Opens one tab at a time. Left and Right move.                                                       |
 | `Table`         | `Root`, `Content`         | Shows rows and columns and picks a row. Header row is drawn by `Content`.                           |
+| `Tree`          | `Root`, `Content`, `Item` | Picks one node from nested nodes. Right and Left expand and collapse; the keys follow visible rows. |
 | `Input`         | `Root`, `Field`           | One line of text, edited like a shell.                                                              |
 | `Textarea`      | `Root`, `Field`           | Wrapped text with a cursor. Enter starts a new line unless `onSubmit` is given.                     |
 | `Dialog`        | `Root`, `Content`         | A box over everything else. While open, keys and focus stay inside it.                              |
@@ -94,6 +95,59 @@ console.log(state.picked)
 ```
 
 Tab moved the focus from the input to the list. Enter then picked the highlighted item, and the `onValueChange` callback recorded it.
+
+## Trees
+
+A `Tree` draws nested nodes from `items` and keeps only the expanded nodes' children in view. `defaultExpanded` opens nodes at the start. Right expands a collapsed node or moves to its first child, and Left collapses an expanded node or moves to its parent. Typeahead matches the visible rows.
+
+```ts
+import { type Frame, runApp, split, text, Tree } from "tui"
+
+const files = [
+  {
+    value: "src",
+    label: "src",
+    children: [
+      { value: "app", label: "app.ts" },
+      { value: "tree", label: "tree.ts" },
+    ],
+  },
+  { value: "readme", label: "README.md" },
+]
+let picked = ""
+
+function view(frame: Frame) {
+  const [body, footer] = split(frame.rect, "rows", [-1, 1])
+  Tree.Root(
+    frame,
+    {
+      id: "files",
+      label: "Files",
+      items: files,
+      defaultExpanded: ["src"],
+      onValueChange: (value) => {
+        picked = value
+      },
+    },
+    (root) => Tree.Content(root, body),
+  )
+  text(
+    frame,
+    0,
+    footer.y,
+    picked ? `Opened ${picked}` : "Right expands, Left collapses, Enter selects",
+    frame.theme.muted,
+  )
+}
+
+runApp({ view })
+```
+
+<LiveExample
+  name="tree"
+  rows={8}
+  caption="A tree of files. Right and Left expand and collapse, and Enter selects."
+/>
 
 ## Theme
 

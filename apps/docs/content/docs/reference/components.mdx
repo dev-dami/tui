@@ -69,6 +69,23 @@ Rows and columns, with the highlighted row picked.
 
 Parts: `Root`, `Content`. `Content` draws the header row, then the rows and columns.
 
+## Tree
+
+Nested nodes, with the expanded ones' children in view and one node selected.
+
+| Prop                                  | Description                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------ |
+| `items`                               | `{ value, label, children? }[]`, drawn by `Content` when it has no body. |
+| `expanded`, `defaultExpanded`         | The expanded nodes' values.                                              |
+| `onExpandedChange(expanded, details)` | Reasons: `list-navigation`, `item-press`, or `imperative`.               |
+| `value`, `defaultValue`               | The selected node's value.                                               |
+| `onValueChange(value, details)`       | Reasons: `item-press` or `imperative`.                                   |
+| `highlighted`, `defaultHighlighted`   | The node the keys are on.                                                |
+| `onHighlight(value, details)`         | Reasons: `list-navigation`, `item-press`, or `imperative`.               |
+| `loop`                                | Whether moving past either end goes around. True unless set.             |
+
+Parts: `Root`, `Content`, `Item`. `Content` takes the focus and draws the visible rows, indented and scrolled to the highlighted row. Right expands a collapsed node or moves to its first child; Left collapses an expanded node or moves to its parent. Up and Down, Home and End, the page keys, and typeahead follow the visible rows. A click on a node's marker expands or collapses it, and a click on the row selects it. `flattenTree(items, expanded)` returns the visible rows.
+
 ## Input
 
 One line of text, edited the way a shell edits.

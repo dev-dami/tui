@@ -59,7 +59,7 @@ The arrow keys move through the list, Enter picks a fruit, and Ctrl+C quits.
 
 ## What's in it
 
-- `Listbox`, `CheckboxGroup`, `Tabs`, `Table`, `Input`, `Textarea`, `Dialog`, and `ScrollArea`: components drawn every frame from your state.
+- `Listbox`, `CheckboxGroup`, `Tabs`, `Table`, `Tree`, `Input`, `Textarea`, `Dialog`, and `ScrollArea`: components drawn every frame from your state.
 - `definePrimitive`: build a component on the same state, focus, and change contract as the built-in components.
 - `tui/prompt`: text, select, multiselect, confirm, spinner, and progress prompts below the cursor.
 - `createMarkdown` and `drawLines`: paragraphs, headings, lists, code, tables, and inline styles laid out to a width.

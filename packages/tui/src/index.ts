@@ -121,3 +121,10 @@ export { createMarkdown, drawLines, type Line, type Span } from "./markdown/mark
 export { CheckboxGroup, type CheckboxGroupProps } from "./components/checkbox-group.ts"
 export { Tabs, type TabsProps } from "./components/tabs.ts"
 export { Table, type TableColumn, type TableProps, type TableRow } from "./components/table.ts"
+export {
+  flattenTree,
+  Tree,
+  type TreeItem,
+  type TreeProps,
+  type TreeRow,
+} from "./components/tree.ts"
