@@ -1,5 +1,12 @@
 import { text } from "../app/frame.ts"
-import { scrollByKey, wheelKey, wheelOffset, wheelSteps } from "../behaviors/scroll.ts"
+import {
+  anchoredOffset,
+  type ScrollAnchor,
+  scrollByKey,
+  wheelKey,
+  wheelOffset,
+  wheelSteps,
+} from "../behaviors/scroll.ts"
 import {
   type ChangeDetails,
   controllable,
@@ -18,8 +25,14 @@ interface ScrollAreaProps extends RootProps {
   /** The first row in view, controlled. */
   offset?: number
   defaultOffset?: number
-  /** Reasons: `keyboard`, `wheel` or `imperative`. */
+  /** Reasons: `keyboard`, `wheel`, `imperative` or `follow`. */
   onOffsetChange?: (offset: number, details: ChangeDetails) => void
+  /**
+   * What the view keeps in place as its content changes. `"top"` keeps the first row; `"end"`
+   * keeps the distance from the last row, so a log or chat stays where it was read while rows
+   * arrive above it. `"top"` unless set.
+   */
+  anchor?: ScrollAnchor
   /**
    * Keeps the end in view as more arrives, while it's scrolled to the end: a log's or a
    * chat's. Scrolling up stops it until the view is back at the end.
@@ -51,6 +64,14 @@ const ScrollArea = definePrimitive({
     rows: 0,
     /** At the end, with `stickToEnd`: the offset is the end's, however many rows there are. */
     sticking: true,
+    /** The first row drawn last, kept across content changes by the anchor. */
+    shown: 0,
+    /** The content's row count when the first row was last derived. */
+    shownTotal: -1,
+    /** The controlled offset last seen, to follow it when its owner changes it. */
+    given: context.props().offset,
+    /** The last offset reported as `follow`, so a clamp isn't reported again each frame. */
+    reported: -1,
   }),
   api: (context, state) => {
     function total() {
@@ -60,20 +81,88 @@ const ScrollArea = definePrimitive({
     function most() {
       return Math.max(0, total() - state.rows)
     }
+    /** Re-derives the first row after the content or the view's height changes. */
+    function settle() {
+      const props = context.props()
+      const count = total()
+      const rows = state.rows
+      const limit = Math.max(0, count - rows)
+      const given = props.offset
+      // The owner of a controlled offset sets it; the anchor doesn't move it.
+      if (given !== undefined && given !== state.given) {
+        state.given = given
+        const wanted = Math.max(0, Math.min(given, limit))
+        state.shown = wanted
+        state.reported = wanted
+        if (wanted !== given) {
+          state.offset.set(wanted, "follow", null)
+        }
+        state.shownTotal = count
+        state.sticking = wanted >= limit
+        return
+      }
+      state.given = given
+      if (props.stickToEnd && state.sticking) {
+        state.shown = limit
+        state.shownTotal = count
+        return
+      }
+      if (state.shownTotal < 0) {
+        const raw = state.offset.get()
+        const wanted = Math.max(0, Math.min(raw, limit))
+        state.shown = wanted
+        state.reported = wanted
+        if (wanted !== raw) {
+          state.offset.set(wanted, "follow", null)
+        }
+        state.shownTotal = count
+        state.sticking = wanted >= limit
+        return
+      }
+      const next = anchoredOffset(state.shown, state.shownTotal, count, rows, props.anchor ?? "top")
+      if (next !== state.shown) {
+        const accepted = state.offset.set(next, "follow", null)
+        state.reported = next
+        // A controlled offset moves only when its owner passes the new row back; a canceled
+        // change leaves the view where it is.
+        if (accepted && state.offset.get() === next) {
+          state.shown = next
+        }
+      }
+      state.shownTotal = count
+      state.sticking = state.shown >= limit
+      // The content can now end above the row a stale offset names: draw a real row.
+      const clamped = Math.max(0, Math.min(state.shown, limit))
+      if (clamped !== state.shown) {
+        state.shown = clamped
+        state.sticking = clamped >= limit
+        if (state.reported !== clamped) {
+          state.offset.set(clamped, "follow", null)
+          state.reported = clamped
+        }
+      }
+    }
     /** The first row in view. */
     function current() {
-      return context.props().stickToEnd && state.sticking
-        ? most()
-        : Math.min(state.offset.get(), most())
+      settle()
+      return state.shown
     }
     function scrollTo(offset: number, key: Key | null, reason = key ? "keyboard" : "imperative") {
       const before = current()
-      const next = Math.max(0, Math.min(most(), offset))
-      if (next !== state.offset.get() && !state.offset.set(next, reason, key)) {
+      const limit = most()
+      const next = Math.max(0, Math.min(limit, offset))
+      const stored = state.offset.get()
+      if (next !== stored && !state.offset.set(next, reason, key)) {
         return false
       }
-      state.sticking = next >= most()
-      return next !== before
+      // A controlled offset waits for its owner to pass the new row back.
+      if (next === stored || state.offset.get() === next) {
+        state.shown = next
+        state.reported = next
+        state.shownTotal = total()
+        state.sticking = next >= limit
+      }
+      return current() !== before
     }
     return {
       total,

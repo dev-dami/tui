@@ -2,7 +2,14 @@ import { text } from "../app/frame.ts"
 import { mergeStyles } from "../app/theme.ts"
 import type { StyleInput } from "../cells/style.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
-import { scrollIntoView, wheelKey, wheelOffset, wheelSteps } from "../behaviors/scroll.ts"
+import {
+  anchoredOffset,
+  type ScrollAnchor,
+  scrollIntoView,
+  wheelKey,
+  wheelOffset,
+  wheelSteps,
+} from "../behaviors/scroll.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
 import {
   type ChangeDetails,
@@ -46,6 +53,11 @@ interface ListboxProps extends RootProps {
   activation?: "automatic" | "manual"
   /** Turns the wheel into Up and Down for this list, moving the highlight. False unless set. */
   wheelAsArrows?: boolean
+  /**
+   * What the view keeps in place as its items change: the first row, or its distance from the
+   * last row. `"top"` unless set.
+   */
+  anchor?: ScrollAnchor
 }
 
 const NO_ITEMS: readonly ListboxItem[] = []
@@ -76,6 +88,8 @@ const Listbox = definePrimitive({
     ),
     /** The first row in view. */
     offset: 0,
+    /** The number of items drawn last, to anchor the view as they change. */
+    shownTotal: -1,
     /** The highlighted index drawn last: the view scrolls to it when it changes. */
     shown: -1,
     /** The height drawn last: a resize scrolls back to the highlight. */
@@ -232,9 +246,17 @@ const Listbox = definePrimitive({
           items.findIndex((item) => item.value === at),
         )
         const { x, y, columns, rows } = content.rect
-        // The view follows the highlight when the highlight moves, not when the wheel moved the
-        // view away from it.
-        let offset = Math.min(content.state.offset, Math.max(0, items.length - rows))
+        // Content changes keep the row the anchor names; the view still follows the highlight
+        // when the highlight moves, not when the wheel moved the view away from it.
+        let offset = anchoredOffset(
+          content.state.offset,
+          content.state.shownTotal,
+          items.length,
+          rows,
+          content.props.anchor ?? "top",
+        )
+        content.state.shownTotal = items.length
+        offset = Math.min(offset, Math.max(0, items.length - rows))
         if (
           content.state.reveal ||
           index !== content.state.shown ||

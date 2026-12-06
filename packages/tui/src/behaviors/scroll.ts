@@ -1,6 +1,33 @@
 import type { Key, KeyName } from "../terminal/keys.ts"
 
 /**
+ * What a view keeps in place as its content changes: the first row, or its distance from the
+ * last possible row.
+ * @experimental
+ */
+type ScrollAnchor = "top" | "end"
+
+/**
+ * Where a view's first row moves after its content changes. `"top"` keeps it; `"end"` keeps its
+ * distance from the last possible row, so rows added above the view don't move it. A change to
+ * the viewport's height keeps the first row, clamped to the content.
+ * @experimental
+ */
+function anchoredOffset(
+  offset: number,
+  previousTotal: number,
+  total: number,
+  rows: number,
+  anchor: ScrollAnchor,
+) {
+  const most = Math.max(0, total - Math.max(0, rows))
+  if (anchor !== "end" || previousTotal < 0 || total === previousTotal) {
+    return Math.max(0, Math.min(offset, most))
+  }
+  return Math.max(0, Math.min(most, offset + (total - previousTotal)))
+}
+
+/**
  * The offset that shows row `index` in a view `rows` tall, moving `offset` as little as it can.
  * @experimental
  */
@@ -86,4 +113,12 @@ function wheelKey(key: Key): Key | null {
       }
 }
 
-export { scrollByKey, scrollIntoView, wheelKey, wheelOffset, wheelSteps }
+export {
+  anchoredOffset,
+  scrollByKey,
+  scrollIntoView,
+  type ScrollAnchor,
+  wheelKey,
+  wheelOffset,
+  wheelSteps,
+}

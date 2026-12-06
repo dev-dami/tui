@@ -42,4 +42,38 @@ runApp({ view })
   rows={20}
   caption="A million lines, and two thousand more a second. Click it and type to filter them."
 />
+
 A `Table` of many rows also stays quick: it finds the highlighted row without searching them all.
+
+## Anchoring while reading history
+
+A `ScrollArea` keeps the first row in place as its content changes, which is right while reading from the top. Set `anchor: "end"` to keep the distance from the last row instead, so rows that arrive above the view do not move what you are reading. `stickToEnd` is the distance-zero case: while the view is at the end, new rows stay in view, and returning to the end resumes that.
+
+```ts
+import assert from "node:assert/strict"
+import { createTestApp, ScrollArea } from "tui"
+
+let lines = ["four", "five", "six"]
+
+const app = createTestApp({
+  columns: 12,
+  rows: 2,
+  view: (frame) =>
+    ScrollArea.Root(frame, { lines, anchor: "end" }, (root) =>
+      ScrollArea.Viewport(root, frame.rect),
+    ),
+})
+
+const shown = () => app.screen().map((line) => line.slice(0, -1).trimEnd())
+
+app.press("end")
+app.press("up")
+assert.deepEqual(shown(), ["four", "five"])
+
+lines = ["two", "three", ...lines]
+app.frame.redraw()
+assert.deepEqual(shown(), ["four", "five"])
+console.log(shown())
+```
+
+`Listbox`, `Table`, and `Tree` take the same `anchor`, and adjust their view when their items or rows change. A `ScrollArea` keeps its first row when it is resized; only a change to the content's row count moves the anchored view.
