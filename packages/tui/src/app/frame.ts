@@ -189,6 +189,9 @@ interface SplitSizeOptions {
  */
 type SplitSize = number | SplitSizeOptions
 
+/** The sizes `split` takes: numbers, objects, or either. */
+type SplitSizes = readonly number[] | readonly SplitSize[]
+
 /** Where a rect goes inside another. @experimental */
 type Align = "start" | "center" | "end"
 
@@ -267,7 +270,7 @@ function growParts(parts: SplitPart[], amount: number) {
   }
 }
 
-function numericSizes(sizes: readonly SplitSize[]) {
+function numericSizes(sizes: SplitSizes) {
   for (const size of sizes) {
     if (typeof size !== "number") {
       return false
@@ -276,20 +279,25 @@ function numericSizes(sizes: readonly SplitSize[]) {
   return true
 }
 
+/** Whether every size from `start` on is a fixed count of cells. */
+function fixedAfter(sizes: SplitSizes, start: number) {
+  for (let index = start; index < sizes.length; index++) {
+    const later = sizes[index]
+    if (typeof later !== "number" || later < 0) {
+      return false
+    }
+  }
+  return true
+}
+
 /** The numeric split as it was: a share of what's left, and the last share takes the rounding. */
-function splitNumbers(
-  rect: Rect,
-  direction: "rows" | "columns",
-  sizes: readonly SplitSize[],
-  gap: number,
-) {
+function splitNumbers(rect: Rect, direction: "rows" | "columns", sizes: SplitSizes, gap: number) {
   const total = direction === "rows" ? rect.rows : rect.columns
   let fixed = gap * Math.max(0, sizes.length - 1)
   let shares = 0
-  for (const size of sizes) {
-    if (typeof size !== "number") {
-      continue
-    }
+  for (let index = 0; index < sizes.length; index++) {
+    const value = sizes[index]
+    const size = typeof value === "number" ? value : 0
     if (size >= 0) {
       fixed += size
     } else {
@@ -300,12 +308,13 @@ function splitNumbers(
   const out: Rect[] = []
   let at = 0
   let given = 0
-  sizes.forEach((value, index) => {
+  for (let index = 0; index < sizes.length; index++) {
+    const value = sizes[index]
     const size = typeof value === "number" ? value : 0
     let length = size >= 0 ? size : Math.floor((left * -size) / Math.max(1, shares))
     if (size < 0) {
       given += length
-      if (sizes.slice(index + 1).every((later) => typeof later === "number" && later >= 0)) {
+      if (fixedAfter(sizes, index + 1)) {
         length += left - given
       }
     }
@@ -316,7 +325,7 @@ function splitNumbers(
         : { x: rect.x + at, y: rect.y, columns: length, rows: rect.rows },
     )
     at += length + gap
-  })
+  }
   return out
 }
 
@@ -328,13 +337,16 @@ function splitNumbers(
  * alone keep the original split, where the last share takes the rounding.
  * @experimental
  */
-function split(rect: Rect, direction: "rows" | "columns", sizes: readonly SplitSize[], gap = 0) {
+function split(rect: Rect, direction: "rows" | "columns", sizes: SplitSizes, gap = 0) {
   if (numericSizes(sizes)) {
     return splitNumbers(rect, direction, sizes, gap)
   }
   const total = direction === "rows" ? rect.rows : rect.columns
   const available = Math.max(0, total - gap * Math.max(0, sizes.length - 1))
-  const parts = sizes.map(resolveSize)
+  const parts: SplitPart[] = []
+  for (const size of sizes) {
+    parts.push(resolveSize(size))
+  }
   let percentTotal = 0
   for (const part of parts) {
     if (part.percent > 0) {
