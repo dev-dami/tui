@@ -519,6 +519,19 @@ test("an example's header rows come from the manifest", () => {
   assert.equal(describe("not-in-the-manifest").header, 1)
 })
 
+test("a screen counts as painted once something shows on it", () => {
+  const screen = createScreen(10, 3)
+  // Switching screens, clearing and moving the cursor show nothing yet.
+  screen.write("\x1b[?1049h\x1b[2J\x1b[H\x1b[?25l   ")
+  assert.ok(screen.writes > 0)
+  assert.equal(screen.painted, false)
+  screen.write("\x1b[44m\x1b[2J")
+  assert.equal(screen.painted, true)
+  const text = createScreen(10, 3)
+  text.write("\x1b[2Jhi")
+  assert.equal(text.painted, true)
+})
+
 test("a screen keeps what a renderer writes to a terminal", () => {
   const styles = createStyles()
   const cells = createCells(24, 4)
@@ -535,6 +548,7 @@ test("a screen keeps what a renderer writes to a terminal", () => {
     screen.write(bytes.subarray(at, at + 7))
   }
   assert.ok(screen.writes > 0)
+  assert.ok(screen.painted)
   assert.equal(screen.row(0), "Plain text")
   assert.equal(screen.row(1), "  bold 日本 👩‍💻")
   assert.equal(screen.row(3), "▀")

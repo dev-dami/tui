@@ -90,7 +90,10 @@ function createPreviews(onChange: () => void) {
     spawned.stdin?.on("error", () => {})
     spawned.stdout?.on("data", (chunk: Uint8Array) => {
       preview.screen.write(chunk)
-      last = preview
+      // Clearing the screen first draws nothing yet: the pane keeps the picture before.
+      if (preview.screen.painted) {
+        last = preview
+      }
       if (preview.state === "starting") {
         preview.state = "live"
       }
@@ -112,7 +115,7 @@ function createPreviews(onChange: () => void) {
   return {
     /** The example in the pane, or null before the first one starts. */
     current: () => current,
-    /** The example that drew most recently, which may have stopped since. */
+    /** The example that last put something visible on its screen, which may have stopped since. */
     last: () => last,
     /**
      * Shows `name` in `columns` by `rows`, once the selection has rested on it. The example runs

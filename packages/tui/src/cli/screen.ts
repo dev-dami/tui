@@ -65,11 +65,16 @@ function createScreen(columns: number, rows: number) {
   let attrs = 0
   let savedX = 0
   let savedY = 0
+  // Whether anything has shown on the screen yet: a character other than a space, or a color.
+  let painted = false
   // The style ids of the frame last drawn into, by attributes and then both colors.
   let styled: Styles | null = null
   let ids: Map<number, number>[] = []
 
   function blank(from: number, to: number) {
+    if (bg !== DEFAULT && to > from) {
+      painted = true
+    }
     chars.fill(SPACE, from, to)
     foregrounds.fill(DEFAULT, from, to)
     backgrounds.fill(bg, from, to)
@@ -133,6 +138,9 @@ function createScreen(columns: number, rows: number) {
     foregrounds[at] = fg
     backgrounds[at] = bg
     attributes[at] = attrs
+    if (first !== SPACE || bg !== DEFAULT || (attrs & INVERSE) !== 0) {
+      painted = true
+    }
     if (cellWidth === 2 && x + 1 < width) {
       chars[at + 1] = CONTINUATION
       foregrounds[at + 1] = fg
@@ -466,6 +474,10 @@ function createScreen(columns: number, rows: number) {
     rows: height,
     /** How many times `write` has changed the screen: 0 until the app draws. */
     writes: 0,
+    /** Whether the app has put anything visible on the screen yet: until then it looks empty. */
+    get painted() {
+      return painted
+    },
     /** Takes the bytes an app wrote to its terminal. */
     write(bytes: Uint8Array | string) {
       const text = typeof bytes === "string" ? bytes : decoder.decode(bytes, { stream: true })
