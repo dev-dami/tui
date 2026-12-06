@@ -6,7 +6,17 @@ type: conceptual
 
 Every drawing function takes a `Rect`: `x` and `y` from the top left, and `columns` and `rows`. The screen's rect is `frame.rect`. A component takes a rect for the part it draws, so you decide where each one goes.
 
-`split` divides a rect into rows or columns. A positive size is that many cells; a negative size is a share of what is left, and the last share takes the rounding. For example, `[1, -1, 1]` is one row, all of the rest, and one row. `[24, -1]` with a gap of 1 is 24 columns, a one-column gap, and the rest.
+`split` divides a rect into rows or columns. A size is one of:
+
+- A positive number: that many cells.
+- A negative number: a share of the space left after the gaps, cells, and percentages.
+- An object: `cells`, `percent`, `grow`, `min`, and `max`.
+
+Objects resolve in this order. Gaps are taken out first; `cells` parts take their cells and `percent` parts take that percentage of the space left after the gaps; then `grow` shares divide what remains. `cells` takes precedence over `percent` when both are given, and `grow` adds a share on top of either. `min` and `max` clamp the result. If the parts would exceed the rect, the last ones shrink, and sizes are never negative. When percentages add up to the full width or a grow part is present, the parts fill the space and the last part takes the rounding.
+
+For example, `[{ percent: 30, min: 18, max: 32 }, { grow: 1 }]` is a sidebar near 30% that stays between 18 and 32 columns, and a content area that fills the rest. `[1, -1, 1]` is one row, all of the rest, and one row. `[24, -1]` with a gap of 1 is 24 columns, a one-column gap, and the rest.
+
+`align(rect, { width, height, horizontal, vertical })` returns a `width` by `height` rect at the `"start"`, `"center"`, or `"end"` of another. `horizontal` and `vertical` default to `"start"`, and omitted sizes use the parent's. A size larger than the parent is clipped to it, so the result never leaves the rect.
 
 `inset` shrinks a rect by a number of cells on every side, or by `[vertical, horizontal]`. `center` returns a rect of a fixed size in the middle of another, which is where a dialog goes.
 
@@ -20,21 +30,25 @@ Every drawing function takes a `Rect`: `x` and `y` from the top left, and `colum
 />
 
 ```ts
-import { center, createTestApp, drawBox, inset, paint, split, text } from "tui"
+import { align, createTestApp, drawBox, inset, paint, split, text } from "tui"
 
 const app = createTestApp({
-  columns: 40,
-  rows: 10,
+  columns: 60,
+  rows: 12,
   view: (frame) => {
-    const box = drawBox(frame.cells, frame.rect, { title: "Panel" })
-    const [header, body] = split(box, "rows", [1, -1])
-    const [left, right] = split(body, "columns", [-1, -1], 1)
-    paint(frame, inset(left, 1), frame.theme.muted)
-    text(frame, left.x + 1, left.y + 1, "Left")
-    text(frame, right.x, right.y, "Right")
+    const [header, body] = split(frame.rect, "rows", [1, -1])
+    const [sidebar, content] = split(
+      body,
+      "columns",
+      [{ percent: 30, min: 12, max: 24 }, { grow: 1 }],
+      1,
+    )
+    paint(frame, inset(sidebar, 1), frame.theme.muted)
+    text(frame, sidebar.x + 1, sidebar.y + 1, "Sidebar")
     text(frame, header.x, header.y, "Header", frame.theme.heading)
-    const dialog = center(frame.rect, 20, 3)
-    text(frame, dialog.x, dialog.y, "Dialog")
+    const panel = align(content, { width: 20, height: 3, horizontal: "center", vertical: "center" })
+    const box = drawBox(frame.cells, panel, { title: "Panel" })
+    text(frame, box.x, box.y, "Content")
   },
 })
 

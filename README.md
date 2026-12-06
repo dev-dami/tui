@@ -66,7 +66,7 @@ The arrow keys move through the list, Enter picks a fruit, and Ctrl+C quits.
 - `createCanvas`, `drawShader`, `createChart`, and `createImage`: pixels, braille dots, shaders, charts, and images.
 - `createSpring`, `createTransition`, and the easings: numbers that move toward a target over the next frames.
 - `createFilter`, `findMatch`, and `drawMatches`: matching lines in a long list; `drawMeter` and `drawSparkline` draw one value and its history.
-- `widthOf`, `wrap`, and `truncate`: Unicode 17 widths; `split`, `inset`, `center`, `text`, and `paint` are rect helpers and one-line drawing.
+- `widthOf`, `wrap`, and `truncate`: Unicode 17 widths; `split`, `align`, `inset`, `center`, `text`, and `paint` are rect helpers and one-line drawing.
 
 ## Built for agents
 

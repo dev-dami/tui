@@ -87,7 +87,18 @@ export {
 export { clusterAt, clusterEnd, clusterWidth, truncate, widthOf, wrap } from "./text/text.ts"
 export { codePointWidth, isPictographic } from "./text/width.ts"
 export { unicodeVersion } from "./text/width-data.ts"
-export { center, type Frame, inset, paint, split, text } from "./app/frame.ts"
+export {
+  align,
+  type Align,
+  center,
+  type Frame,
+  inset,
+  paint,
+  split,
+  type SplitSize,
+  type SplitSizeOptions,
+  text,
+} from "./app/frame.ts"
 export { type AppAgent, type AppOptions, createTestApp, runApp, type TestCell } from "./app/app.ts"
 export { defaultTheme, mergeStyles, type Theme } from "./app/theme.ts"
 export {

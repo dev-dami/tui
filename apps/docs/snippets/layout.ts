@@ -1,18 +1,22 @@
-import { center, createTestApp, drawBox, inset, paint, split, text } from "tui"
+import { align, createTestApp, drawBox, inset, paint, split, text } from "tui"
 
 const app = createTestApp({
-  columns: 40,
-  rows: 10,
+  columns: 60,
+  rows: 12,
   view: (frame) => {
-    const box = drawBox(frame.cells, frame.rect, { title: "Panel" })
-    const [header, body] = split(box, "rows", [1, -1])
-    const [left, right] = split(body, "columns", [-1, -1], 1)
-    paint(frame, inset(left, 1), frame.theme.muted)
-    text(frame, left.x + 1, left.y + 1, "Left")
-    text(frame, right.x, right.y, "Right")
+    const [header, body] = split(frame.rect, "rows", [1, -1])
+    const [sidebar, content] = split(
+      body,
+      "columns",
+      [{ percent: 30, min: 12, max: 24 }, { grow: 1 }],
+      1,
+    )
+    paint(frame, inset(sidebar, 1), frame.theme.muted)
+    text(frame, sidebar.x + 1, sidebar.y + 1, "Sidebar")
     text(frame, header.x, header.y, "Header", frame.theme.heading)
-    const dialog = center(frame.rect, 20, 3)
-    text(frame, dialog.x, dialog.y, "Dialog")
+    const panel = align(content, { width: 20, height: 3, horizontal: "center", vertical: "center" })
+    const box = drawBox(frame.cells, panel, { title: "Panel" })
+    text(frame, box.x, box.y, "Content")
   },
 })
 

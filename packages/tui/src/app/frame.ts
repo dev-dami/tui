@@ -164,15 +164,132 @@ function paint(frame: Frame, rect: Rect, style: number | StyleInput = 0) {
 }
 
 /**
- * Splits a rect into rows or columns. A positive size is that many cells, a negative one a share
- * of what's left: `[3, -1, -2]` is three cells, then a third and two thirds of the rest.
+ * One part of a split: a number of cells, a percentage of the space, a share of what's left, and
+ * bounds on the result. `cells` takes precedence over `percent`; `grow` adds a share of the space
+ * left after both.
  * @experimental
  */
-function split(rect: Rect, direction: "rows" | "columns", sizes: readonly number[], gap = 0) {
+interface SplitSizeOptions {
+  /** A fixed number of cells. */
+  cells?: number
+  /** A percentage of the space left after the gaps. */
+  percent?: number
+  /** The smallest size the part takes, in cells. */
+  min?: number
+  /** The largest size the part takes, in cells. */
+  max?: number
+  /** A share of the space left after `cells` and `percent`, next to other grow parts. */
+  grow?: number
+}
+
+/**
+ * A size in `split`: a positive number is that many cells, a negative number is a share of what's
+ * left, and an object sets cells, a percentage, a share of what's left, and limits.
+ * @experimental
+ */
+type SplitSize = number | SplitSizeOptions
+
+/** Where a rect goes inside another. @experimental */
+type Align = "start" | "center" | "end"
+
+interface SplitPart {
+  size: number
+  weight: number
+  percent: number
+  min: number
+  max: number
+}
+
+function finite(value: number | undefined, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback
+}
+
+function resolveSize(size: SplitSize): SplitPart {
+  if (typeof size === "number") {
+    const value = finite(size, 0)
+    return value >= 0
+      ? { size: Math.floor(value), weight: 0, percent: 0, min: 0, max: Infinity }
+      : { size: 0, weight: -value, percent: 0, min: 0, max: Infinity }
+  }
+  const grow = Math.max(0, finite(size.grow, 0))
+  const min = Math.max(0, Math.floor(finite(size.min, 0)))
+  const max = size.max === undefined ? Infinity : Math.max(min, Math.floor(finite(size.max, 0)))
+  if (size.cells !== undefined) {
+    return {
+      size: Math.max(0, Math.floor(finite(size.cells, 0))),
+      weight: grow,
+      percent: 0,
+      min,
+      max,
+    }
+  }
+  return {
+    size: 0,
+    weight: grow,
+    percent: Math.max(0, finite(size.percent, 0)),
+    min,
+    max,
+  }
+}
+
+/** Gives `amount` cells to the parts by `weight`, filling each to its `max`. */
+function growParts(parts: SplitPart[], amount: number) {
+  let pool = amount
+  let active = parts.filter((part) => part.weight > 0 && part.size < part.max)
+  while (pool > 0 && active.length > 0) {
+    let weights = 0
+    for (const part of active) {
+      weights += part.weight
+    }
+    let given = 0
+    let capped = false
+    for (const part of active) {
+      const share = Math.floor((pool * part.weight) / weights)
+      const room = part.max - part.size
+      if (share > room) {
+        capped = true
+      }
+      const take = Math.max(0, Math.min(share, room))
+      part.size += take
+      given += take
+    }
+    pool -= given
+    active = active.filter((part) => part.size < part.max)
+    // Without a limit, what the floors left over is rounding: the last share takes it, as
+    // negative sizes always did. A capped share goes back around to the others.
+    if (pool > 0 && active.length > 0 && !capped) {
+      const last = active[active.length - 1]
+      const take = Math.min(pool, last.max - last.size)
+      last.size += take
+      pool -= take
+      active = active.filter((part) => part.size < part.max)
+    }
+  }
+}
+
+function numericSizes(sizes: readonly SplitSize[]) {
+  for (const size of sizes) {
+    if (typeof size !== "number") {
+      return false
+    }
+  }
+  return true
+}
+
+/** The numeric split as it was: a share of what's left, and the last share takes the rounding. */
+function splitNumbers(
+  rect: Rect,
+  direction: "rows" | "columns",
+  sizes: readonly SplitSize[],
+  gap: number,
+) {
   const total = direction === "rows" ? rect.rows : rect.columns
   let fixed = gap * Math.max(0, sizes.length - 1)
   let shares = 0
   for (const size of sizes) {
+    if (typeof size !== "number") {
+      continue
+    }
     if (size >= 0) {
       fixed += size
     } else {
@@ -183,12 +300,12 @@ function split(rect: Rect, direction: "rows" | "columns", sizes: readonly number
   const out: Rect[] = []
   let at = 0
   let given = 0
-  sizes.forEach((size, index) => {
+  sizes.forEach((value, index) => {
+    const size = typeof value === "number" ? value : 0
     let length = size >= 0 ? size : Math.floor((left * -size) / Math.max(1, shares))
     if (size < 0) {
       given += length
-      // The last share takes what rounding left over.
-      if (sizes.slice(index + 1).every((later) => later >= 0)) {
+      if (sizes.slice(index + 1).every((later) => typeof later === "number" && later >= 0)) {
         length += left - given
       }
     }
@@ -201,6 +318,111 @@ function split(rect: Rect, direction: "rows" | "columns", sizes: readonly number
     at += length + gap
   })
   return out
+}
+
+/**
+ * Splits a rect into rows or columns. A positive number is that many cells; a negative number is a
+ * share of what's left; an object sets `cells`, `percent`, `min`, `max` and `grow`. Gaps are taken
+ * out first, then cells, then percentages of the space left, then grow shares divide the rest.
+ * Limits clamp each part, and the last parts shrink so the result never exceeds the rect. Numbers
+ * alone keep the original split, where the last share takes the rounding.
+ * @experimental
+ */
+function split(rect: Rect, direction: "rows" | "columns", sizes: readonly SplitSize[], gap = 0) {
+  if (numericSizes(sizes)) {
+    return splitNumbers(rect, direction, sizes, gap)
+  }
+  const total = direction === "rows" ? rect.rows : rect.columns
+  const available = Math.max(0, total - gap * Math.max(0, sizes.length - 1))
+  const parts = sizes.map(resolveSize)
+  let percentTotal = 0
+  for (const part of parts) {
+    if (part.percent > 0) {
+      percentTotal += part.percent
+      part.size = Math.floor((available * part.percent) / 100)
+    }
+    part.size = Math.max(part.min, Math.min(part.max, part.size))
+  }
+  let used = 0
+  for (const part of parts) {
+    used += part.size
+  }
+  if (used < available) {
+    const grow = parts.filter((part) => part.weight > 0)
+    if (grow.length > 0) {
+      growParts(grow, available - used)
+    } else if (percentTotal >= 100) {
+      // The floors of full-width percentages leave cells over; the last ones take them.
+      let left = available - used
+      let moved = left > 0
+      while (left > 0 && moved) {
+        moved = false
+        for (let index = parts.length - 1; index >= 0 && left > 0; index--) {
+          const part = parts[index]
+          if (part.percent > 0 && part.size < part.max) {
+            part.size++
+            left--
+            moved = true
+          }
+        }
+      }
+    }
+  }
+  let excess = -available
+  for (const part of parts) {
+    excess += part.size
+  }
+  for (let index = parts.length - 1; index >= 0 && excess > 0; index--) {
+    const take = Math.min(parts[index].size, excess)
+    parts[index].size -= take
+    excess -= take
+  }
+  const out: Rect[] = []
+  let at = 0
+  for (const part of parts) {
+    const start = Math.min(at, total)
+    const length = Math.max(0, Math.min(part.size, total - start))
+    out.push(
+      direction === "rows"
+        ? { x: rect.x, y: rect.y + start, columns: rect.columns, rows: length }
+        : { x: rect.x + start, y: rect.y, columns: length, rows: rect.rows },
+    )
+    at = start + length + gap
+  }
+  return out
+}
+
+/**
+ * A rect of `width` by `height` aligned inside another. Sizes are clipped to the rect, and the
+ * position follows `horizontal` and `vertical`: `"start"` (the default), `"center"`, or `"end"`.
+ * @experimental
+ */
+function align(
+  rect: Rect,
+  options: { width?: number; height?: number; horizontal?: Align; vertical?: Align } = {},
+) {
+  const width = Math.max(0, Math.min(Math.floor(finite(options.width, rect.columns)), rect.columns))
+  const height = Math.max(0, Math.min(Math.floor(finite(options.height, rect.rows)), rect.rows))
+  const horizontal = options.horizontal ?? "start"
+  const vertical = options.vertical ?? "start"
+  return {
+    x:
+      rect.x +
+      (horizontal === "center"
+        ? Math.floor((rect.columns - width) / 2)
+        : horizontal === "end"
+          ? rect.columns - width
+          : 0),
+    y:
+      rect.y +
+      (vertical === "center"
+        ? Math.floor((rect.rows - height) / 2)
+        : vertical === "end"
+          ? rect.rows - height
+          : 0),
+    columns: width,
+    rows: height,
+  }
 }
 
 /**
@@ -233,4 +455,18 @@ function center(rect: Rect, columns: number, rows: number) {
   }
 }
 
-export { center, createFrame, type Focusable, type Frame, inset, paint, type Region, split, text }
+export {
+  align,
+  type Align,
+  center,
+  createFrame,
+  type Focusable,
+  type Frame,
+  inset,
+  paint,
+  type Region,
+  split,
+  type SplitSize,
+  type SplitSizeOptions,
+  text,
+}

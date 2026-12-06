@@ -114,6 +114,7 @@ A `Theme` maps roles to styles: `primary`, `success`, `destructive`, `muted`, `h
 
 - `text(frame, x, y, value, style?, clip?)` writes one line and returns the column after it.
 - `paint(frame, rect, style?)` fills a rect with spaces in a style.
-- `split(rect, "rows" | "columns", sizes, gap?)` divides a rect. A negative size is a share of what is left.
+- `split(rect, "rows" | "columns", sizes, gap?)` divides a rect. A positive size is that many cells, a negative size a share of what is left, and an object sets `cells`, `percent`, `min`, `max`, and `grow`. Percentages are of the space after the gaps; grow parts share what is left after cells and percentages.
+- `align(rect, { width?, height?, horizontal?, vertical? })` places a rect at the `"start"`, `"center"`, or `"end"` of another, clipped to it. Omitted sizes use the parent's, and both directions default to `"start"`.
 - `inset(rect, padding)` shrinks a rect by a number of cells, or by `[vertical, horizontal]`.
 - `center(rect, columns, rows)` returns a rect of that size in the middle of another.
