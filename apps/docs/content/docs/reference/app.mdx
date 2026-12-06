@@ -70,7 +70,7 @@ console.log(`The app stopped with ${code}. The terminal is back.`)
 
 ## createTestApp
 
-`createTestApp(options)` runs the same app on a screen of its own, with nothing written to the terminal. It takes every `runApp` option plus `columns` (default 80), `rows` (default 24), and `graphics` (draw images as a terminal with the kitty graphics protocol would get them).
+`createTestApp(options)` runs the same app on a screen of its own, with nothing written to the terminal. It takes every `runApp` option plus `columns` (default 80), `rows` (default 24), `graphics` (draw images as a terminal with the kitty graphics protocol would get them), and `keyDelays` (`escapeDelay` and `sequenceDelay` for the key reader).
 
 | Method                   | Description                                                                         |
 | ------------------------ | ----------------------------------------------------------------------------------- |
@@ -82,7 +82,7 @@ console.log(`The app stopped with ${code}. The terminal is back.`)
 | `cell(x, y)`             | One cell's text, colors, attributes, and link.                                      |
 | `click(x, y)`            | Clicks the left button on a cell, counted from 0 at the top left.                   |
 | `wheel(x, y, direction)` | Turns the wheel once over a cell, `"up"` or `"down"`.                               |
-| `advance(ms)`            | Moves the app's clock and draws the frame a timer would.                            |
+| `advance(ms)`            | Moves the clock, flushes a held escape prefix, and draws the frame.                 |
 | `resize(columns, rows)`  | Changes the screen's size.                                                          |
 | `focus(id)`              | Moves the focus to a component or part. False when it takes no keys.                |
 | `focused()`              | The id of the part with the focus.                                                  |

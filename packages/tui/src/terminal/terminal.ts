@@ -243,6 +243,26 @@ function bindTerminal(options: TerminalOptions) {
   }
   // A character can arrive split across two reads: the decoder keeps its first bytes.
   const decoder = new TextDecoder()
+  // A read that ends partway through a sequence holds its prefix: flush it when its deadline
+  // passes, so a lone Esc still arrives and an abandoned report never waits forever.
+  let flushTimer: ReturnType<typeof setTimeout> | null = null
+  function scheduleFlush() {
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer)
+      flushTimer = null
+    }
+    const delay = reader.flushDelay()
+    if (delay > 0) {
+      flushTimer = setTimeout(() => {
+        flushTimer = null
+        if (bound) {
+          for (const key of reader.flush()) {
+            options.onKey(key)
+          }
+        }
+      }, delay)
+    }
+  }
   const onData = (chunk: Uint8Array) => {
     if (!bound) {
       return
@@ -250,6 +270,7 @@ function bindTerminal(options: TerminalOptions) {
     for (const key of reader.read(decoder.decode(chunk, { stream: true }))) {
       options.onKey(key)
     }
+    scheduleFlush()
   }
   const onResize = () => {
     if (bound) {
@@ -264,6 +285,10 @@ function bindTerminal(options: TerminalOptions) {
       return
     }
     bound = false
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer)
+      flushTimer = null
+    }
     if (pasteOn) {
       frameInput(false)
       pasteOn = false
@@ -318,6 +343,7 @@ function bindTerminal(options: TerminalOptions) {
   function enter() {
     bound = true
     inputFramed = !plain
+    scheduleFlush()
     if (!plain) {
       write(
         (inline ? ENTER_INLINE : ENTER) +

@@ -17,6 +17,7 @@ import {
   createKeyReader,
   type Key,
   type KeyName,
+  type KeyReaderOptions,
   matchesShortcut,
   type Mouse,
   type MouseAction,
@@ -1100,11 +1101,15 @@ function createTestApp(
     rows?: number
     /** Draws images as a terminal with the kitty graphics protocol would get them. */
     graphics?: boolean
+    /** How long a partial escape sequence is held: `escapeDelay` and `sequenceDelay` in ms. */
+    keyDelays?: KeyReaderOptions
   },
 ) {
   let now = 0
   const loop = createLoop(options, options.columns ?? 80, options.rows ?? 24, () => now)
-  const reader = createKeyReader()
+  const reader = createKeyReader(options.keyDelays)
+  // When the held prefix's deadline passes, as the terminal's timer would deliver it.
+  let flushAt = 0
   const copied: string[] = []
   loop.frame.copy = (value: string) => {
     copied.push(value)
@@ -1122,6 +1127,8 @@ function createTestApp(
     for (const item of reader.read(data)) {
       loop.key(item)
     }
+    const delay = reader.flushDelay()
+    flushAt = delay > 0 ? now + delay : 0
     settle()
   }
 
@@ -1215,6 +1222,12 @@ function createTestApp(
      */
     advance(ms: number) {
       now += Math.max(0, ms)
+      if (flushAt > 0 && now >= flushAt) {
+        flushAt = 0
+        for (const item of reader.flush()) {
+          loop.key(item)
+        }
+      }
       if ((options.fps && options.fps > 0) || loop.frame.animating) {
         loop.frame.redraw()
       }

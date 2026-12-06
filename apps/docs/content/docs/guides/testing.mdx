@@ -35,7 +35,7 @@ test("picking a fruit", () => {
 - `press("ctrl+k")` presses a key by its shortcut, `type(text)` types one keystroke at a time, and `input(data)` sends raw terminal input, such as a bracketed paste.
 - `click(x, y)` and `wheel(x, y, "down")` work the mouse on a cell, counted from 0 at the top left, in an app with `mouse: true`.
 - `screen()` is the screen as lines of text without trailing spaces, `find(text)` is the cell where some text starts, and `cell(x, y)` is one cell's text, colors, attributes, and link.
-- `advance(ms)` moves the app's clock, so an app with `fps` draws its next frame and an animation can be tested a step at a time. `resize(columns, rows)` changes the screen's size.
+- `advance(ms)` moves the app's clock, so an app with `fps` draws its next frame and an animation can be tested a step at a time. It also advances the key reader's escape deadlines, so a held prefix is flushed as it would be in a terminal. `keyDelays` sets `escapeDelay` and `sequenceDelay` for a test. `resize(columns, rows)` changes the screen's size.
 - `focused()` is the id of the part with the focus, `copied()` is what the app put on the clipboard, and `graphics()` is what images sent the terminal.
 
 Each key is drawn before the next one is sent, as a terminal would show it, so what a test reads is always the current screen.

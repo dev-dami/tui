@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { mock, test } from "node:test"
 import {
   bindTerminal,
   runApp,
@@ -97,6 +97,49 @@ test("an app draws on the stream it's given, such as stderr", () => {
   assert.match(drawn, /hello/)
   assert.match(drawn, /\x1b\[\?1049h/, "the alternate screen is taken")
   assert.match(drawn, /\x1b\[\?1049l/, "and given back")
+})
+
+test("a lone Esc reaches the app when its deadline passes", () => {
+  mock.timers.enable({ apis: ["setTimeout"] })
+  const stream = fakeTerminal()
+  const keys: string[] = []
+  const terminal = bindTerminal({
+    input: stream.input,
+    output: stream.output,
+    plain: true,
+    onKey: (key) => keys.push(key.name),
+  })
+  try {
+    stream.send("\x1b")
+    assert.deepEqual(keys, [], "a lone Esc waits for its sequence")
+    mock.timers.tick(25)
+    assert.deepEqual(keys, ["escape"])
+  } finally {
+    terminal.restore()
+    mock.timers.reset()
+  }
+})
+
+test("a read that completes the sequence cancels the lone Esc deadline", () => {
+  mock.timers.enable({ apis: ["setTimeout"] })
+  const stream = fakeTerminal()
+  const keys: string[] = []
+  const terminal = bindTerminal({
+    input: stream.input,
+    output: stream.output,
+    plain: true,
+    onKey: (key) => keys.push(key.name),
+  })
+  try {
+    stream.send("\x1b")
+    mock.timers.tick(10)
+    stream.send("[A")
+    mock.timers.tick(20)
+    assert.deepEqual(keys, ["up"])
+  } finally {
+    terminal.restore()
+    mock.timers.reset()
+  }
 })
 
 test("done settles when the app stops, so cleanup runs after the terminal is back", async () => {

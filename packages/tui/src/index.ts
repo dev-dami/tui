@@ -63,6 +63,7 @@ export {
   type KeyEvent,
   type KeyName,
   type KeyReader,
+  type KeyReaderOptions,
   matchesShortcut,
   type Mouse,
   type MouseAction,

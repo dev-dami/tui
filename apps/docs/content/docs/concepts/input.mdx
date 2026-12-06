@@ -39,6 +39,24 @@ for (const key of keys) {
 
 `createKeyReader` turns terminal bytes into keys across reads. A paste is one `paste` key with all of its text. The key reader is what `bindTerminal` uses.
 
+A read can end partway through an escape sequence. The reader holds the prefix and joins it with the next read, so a mouse report split across reads stays one key. A lone Esc waits `escapeDelay` (25 ms by default) for the rest of a sequence and, if none comes, arrives as `escape`; an unfinished CSI, SS3, OSC, or APC prefix is discarded after `sequenceDelay` (250 ms by default). Pass both delays to `createKeyReader` to change the deadlines. When you drive the reader yourself, call `flush()` once `flushDelay()` elapses. `bindTerminal` and `runApp` schedule that for you.
+
+```ts
+import { createKeyReader } from "tui"
+
+const reader = createKeyReader({ escapeDelay: 25, sequenceDelay: 250 })
+
+const wheel = [...reader.read("\x1b[<64;3;7"), ...reader.read("M")]
+console.log(wheel[0]?.mouse?.action)
+
+reader.read("\x1b")
+setTimeout(() => {
+  for (const key of reader.flush()) {
+    console.log(key.name)
+  }
+}, reader.flushDelay())
+```
+
 ## Text input
 
 `Input` edits like a shell: the arrow keys move, Home and End go to the ends, and a paste arrives whole. It is controlled or uncontrolled through `value`, `defaultValue`, and `onValueChange(value, details)`. A test app can type into it and read the screen back:

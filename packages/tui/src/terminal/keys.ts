@@ -349,19 +349,69 @@ function isTyped(item: Key) {
 }
 
 /**
- * Turns what the terminal sends into keys, across reads: a paste or a reply can arrive in
- * pieces. Unknown escape sequences are skipped whole, so their bytes never become text.
+ * How long the reader holds a prefix that may be the start of a longer sequence.
  * @experimental
  */
-function createKeyReader() {
+interface KeyReaderOptions {
+  /**
+   * How long a lone Esc waits for the rest of a sequence before it's delivered as `escape`:
+   * 25 ms unless set.
+   */
+  escapeDelay?: number
+  /**
+   * How long an unfinished CSI, SS3, OSC, or APC prefix waits for its rest before it's discarded:
+   * 250 ms unless set. A started paste waits for its end marker however long it takes.
+   */
+  sequenceDelay?: number
+}
+
+/**
+ * Turns what the terminal sends into keys, across reads: a paste or a reply can arrive in
+ * pieces. A read that ends partway through a sequence holds its prefix for the next read;
+ * `flushDelay()` says how long to wait, and `flush()` releases it. Unknown escape sequences are
+ * skipped whole, so their bytes never become text.
+ * @experimental
+ */
+function createKeyReader(options: KeyReaderOptions = {}) {
+  const escapeDelay = options.escapeDelay ?? 25
+  const sequenceDelay = options.sequenceDelay ?? 250
   let pasting = false
   let pasted = ""
   let held = ""
+  // How long the held prefix waits: `escapeDelay` for a lone Esc, otherwise `sequenceDelay`.
+  let heldDelay = 0
+  // Whether a held lone Esc was the only typed key in its read.
+  let heldAlone = false
+
+  function holdFor(prefix: string, delay: number) {
+    held = prefix
+    heldDelay = delay
+  }
 
   function read(input: string) {
-    const chunk = held + input
-    held = ""
     const keys: Key[] = []
+    let chunk: string
+    if (
+      held &&
+      !pasting &&
+      input.startsWith(ESC) &&
+      !held.startsWith(REPLY_OSC) &&
+      !held.startsWith(REPLY_APC)
+    ) {
+      // The next read starts a sequence, so the held prefix was abandoned: a lone Esc is a key,
+      // and anything longer is discarded.
+      if (held === ESC) {
+        const escape = key("escape")
+        escape.alone = heldAlone
+        keys.push(escape)
+      }
+      chunk = input
+    } else {
+      chunk = held + input
+    }
+    held = ""
+    heldDelay = 0
+    heldAlone = false
     let index = 0
     while (index < chunk.length) {
       if (pasting) {
@@ -378,7 +428,8 @@ function createKeyReader() {
           }
           pasted += tail.slice(0, tail.length - keep)
           if (keep > 0) {
-            held = tail.slice(tail.length - keep)
+            // A paste's end marker is kept whole; a paste body waits as long as it takes.
+            holdFor(tail.slice(tail.length - keep), 0)
           }
           break
         }
@@ -397,7 +448,7 @@ function createKeyReader() {
         const close = chunk.indexOf("\x1b\\", index)
         if (close < 0) {
           if (chunk.length - index < 4096) {
-            held = chunk.slice(index)
+            holdFor(chunk.slice(index), sequenceDelay)
             break
           }
           index += 2
@@ -413,7 +464,7 @@ function createKeyReader() {
         const close = bell < 0 ? st : st < 0 ? bell : Math.min(bell, st)
         if (close < 0) {
           if (chunk.length - index < 256) {
-            held = chunk.slice(index)
+            holdFor(chunk.slice(index), sequenceDelay)
             break
           }
           index += 2
@@ -444,23 +495,34 @@ function createKeyReader() {
           }
           if (end >= chunk.length) {
             if (chunk.length - index < 32) {
-              held = chunk.slice(index)
+              holdFor(chunk.slice(index), sequenceDelay)
               break
             }
             index = end
             continue
           }
-          const parsed = csiKey(chunk.slice(index + 2, end), chunk[end])
+          const parsed = csiKey(chunk.slice(index + 2, end), chunk[end] ?? "")
           if (parsed) {
             keys.push(parsed)
+            index = end + 1
+            continue
           }
-          index = end + 1
+          // The byte that ended the sequence can be the first unit of a non-BMP character.
+          // Step over the whole character, whether it's typed or discarded, so its trailing
+          // surrogate is never read as a key of its own.
+          const point = chunk.codePointAt(end)
+          const width = point !== undefined && point > 0xffff ? 2 : 1
+          if (point !== undefined && end === index + 2 && point >= 0x20 && point !== 0x7f) {
+            // A bare introducer and an unknown final byte: the prefix was abandoned, so the
+            // character is typed text rather than the sequence's swallowed end.
+            keys.push(key("char", String.fromCodePoint(point)))
+          }
+          index = end + width
           continue
         }
         if (next === undefined) {
-          keys.push(key("escape"))
-          index += 1
-          continue
+          holdFor(ESC, escapeDelay)
+          break
         }
         const code = next.charCodeAt(0)
         if (code < 0x20 || code === 0x7f) {
@@ -491,17 +553,49 @@ function createKeyReader() {
         typed++
       }
     }
-    if (typed === 1) {
+    // A trailing Escape is still part of its read, so it keeps an earlier key from being
+    // the read's only keystroke.
+    if (typed + (held === ESC ? 1 : 0) === 1) {
       for (const item of keys) {
         if (isTyped(item) && item.name !== "paste") {
           item.alone = true
         }
       }
     }
+    if (held === ESC) {
+      // A held Esc is a key of its own when nothing else was typed in its read.
+      heldAlone = typed === 0
+    }
     return keys
   }
 
-  return { read }
+  /** How long to wait after a read before calling `flush`, or 0 when no deadline is running. */
+  function flushDelay() {
+    return held ? heldDelay : 0
+  }
+
+  /**
+   * Releases what a read held back: a lone Esc becomes `escape`, and an unfinished CSI, SS3, OSC,
+   * or APC prefix is discarded. A paste that's still arriving is left alone.
+   */
+  function flush() {
+    if (!held || pasting) {
+      return []
+    }
+    const prefix = held
+    const alone = heldAlone
+    held = ""
+    heldDelay = 0
+    heldAlone = false
+    if (prefix !== ESC) {
+      return []
+    }
+    const escape = key("escape")
+    escape.alone = alone
+    return [escape]
+  }
+
+  return { read, flush, flushDelay }
 }
 
 /** @experimental */
@@ -527,6 +621,7 @@ export {
   type KeyEvent,
   type KeyName,
   type KeyReader,
+  type KeyReaderOptions,
   matchesShortcut,
   type Mouse,
   type MouseAction,
