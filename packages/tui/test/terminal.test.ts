@@ -13,10 +13,16 @@ function fakeTerminal(columns = 40, rows = 6) {
   const listeners: ((chunk: Uint8Array) => void)[] = []
   const resizes: (() => void)[] = []
   let raw = false
+  let width = columns
+  let height = rows
   const output: TerminalOutput = {
     isTTY: true,
-    columns,
-    rows,
+    get columns() {
+      return width
+    },
+    get rows() {
+      return height
+    },
     write(bytes) {
       written.push(typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes))
       return true
@@ -62,6 +68,10 @@ function fakeTerminal(columns = 40, rows = 6) {
       for (const listener of listeners) {
         listener(new TextEncoder().encode(value))
       }
+    },
+    setSize: (nextColumns: number, nextRows: number) => {
+      width = nextColumns
+      height = nextRows
     },
     resize: () => {
       for (const listener of resizes) {
@@ -234,5 +244,53 @@ test("a suspended app puts the stream back, and takes it again on resume", async
     terminal.restore()
   } finally {
     process.kill = original
+  }
+})
+
+test("the terminal's pixel-size answers reach the frame and never the keys", () => {
+  const stream = fakeTerminal(40, 6)
+  const keys: string[] = []
+  const app = runApp({
+    output: stream.output,
+    input: stream.input,
+    view: (frame) => text(frame, 0, 0, "hello"),
+    keys: (key) => {
+      keys.push(key.name)
+      return true
+    },
+  })
+  try {
+    assert.match(stream.text(), /\x1b\[14t\x1b\[16t/, "the terminal is asked for pixels")
+    // `CSI 6 ; height ; width t`: one cell, 20 by 20 pixels.
+    stream.send("\x1b[6;20;20t")
+    assert.deepEqual(app.frame.cellSize, { width: 20, height: 20 })
+    assert.deepEqual(app.frame.pixelSize, { width: 800, height: 120 })
+    // `CSI 4 ; height ; width t`: the screen, in pixels.
+    stream.send("\x1b[4;120;800t")
+    assert.deepEqual(app.frame.pixelSize, { width: 800, height: 120 })
+    assert.deepEqual(keys, [], "the reports are the terminal's, not the app's keys")
+    // A resize drops the screen's report and works the new one out from the cell's.
+    stream.setSize(50, 10)
+    stream.resize()
+    assert.deepEqual(app.frame.cellSize, { width: 20, height: 20 })
+    assert.deepEqual(app.frame.pixelSize, { width: 1000, height: 200 })
+    assert.match(stream.text(), /\x1b\[14t\x1b\[16t.*\x1b\[14t\x1b\[16t/s)
+  } finally {
+    app.stop()
+  }
+})
+
+test("a terminal that doesn't answer leaves the pixel size unknown", () => {
+  const stream = fakeTerminal()
+  const app = runApp({
+    output: stream.output,
+    input: stream.input,
+    view: (frame) => text(frame, 0, 0, "hello"),
+  })
+  try {
+    assert.equal(app.frame.cellSize, null)
+    assert.equal(app.frame.pixelSize, null)
+  } finally {
+    app.stop()
   }
 })

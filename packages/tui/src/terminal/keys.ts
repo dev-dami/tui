@@ -311,6 +311,21 @@ function csiKey(params: string, final: string): Key | null {
   if (params.startsWith("?")) {
     return null
   }
+  if (final === "t") {
+    // A size the terminal reports: `CSI 4 ; height ; width t` for the screen in pixels, or
+    // `CSI 6 ; height ; width t` for one cell. The text keeps its introducer, so it can't be
+    // mistaken for an OSC or APC reply.
+    const report = params.split(";")
+    if (
+      report.length === 3 &&
+      /^[0-9]+$/.test(report[0] ?? "") &&
+      /^[0-9]+$/.test(report[1] ?? "") &&
+      /^[0-9]+$/.test(report[2] ?? "")
+    ) {
+      return key("reply", `[${params}t`)
+    }
+    return null
+  }
   const parts = params.split(";")
   const modifiers = parseInt(parts[1] ?? "1", 10) || 1
   const event = eventOf(parts[1] ?? "")

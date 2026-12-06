@@ -115,3 +115,35 @@ test("a test app's cells say how they're drawn", () => {
   // Off the screen: nothing.
   assert.equal(app.cell(40, 0).text, "")
 })
+
+test("a test app reports a cell's pixel size, follows a resize, and falls back to unknown", () => {
+  const app = createTestApp({
+    columns: 10,
+    rows: 4,
+    cellSize: { width: 8, height: 16 },
+    view: () => {},
+  })
+  assert.deepEqual(app.frame.cellSize, { width: 8, height: 16 })
+  assert.deepEqual(app.frame.pixelSize, { width: 80, height: 64 })
+  app.resize(20, 4)
+  assert.deepEqual(app.frame.cellSize, { width: 8, height: 16 }, "a cell's size still holds")
+  assert.deepEqual(app.frame.pixelSize, { width: 160, height: 64 })
+  app.resize(20, 4, { pixelSize: { width: 300, height: 100 } })
+  assert.deepEqual(app.frame.pixelSize, { width: 300, height: 100 })
+  assert.deepEqual(app.frame.cellSize, { width: 8, height: 16 }, "the reported cell wins")
+
+  const inferred = createTestApp({
+    columns: 10,
+    rows: 4,
+    pixelSize: { width: 80, height: 64 },
+    view: () => {},
+  })
+  assert.deepEqual(inferred.frame.cellSize, { width: 8, height: 16 })
+  inferred.resize(20, 4, { pixelSize: { width: 300, height: 100 } })
+  assert.deepEqual(inferred.frame.cellSize, { width: 15, height: 25 }, "worked out from the screen")
+  assert.deepEqual(inferred.frame.pixelSize, { width: 300, height: 100 })
+
+  const unknown = createTestApp({ columns: 10, rows: 4, view: () => {} })
+  assert.equal(unknown.frame.cellSize, null)
+  assert.equal(unknown.frame.pixelSize, null)
+})

@@ -31,3 +31,31 @@ Each of these is a single file in the repository's `examples` directory, drawn w
 ## Images
 
 `createImage(pixels, width, height)` takes an image's pixels, 4 bytes each for red, green, blue, and alpha, and `drawImage(frame, rect, image)` draws it as large as fits with its shape kept. In kitty and Ghostty, it's the image itself, through the kitty graphics protocol's Unicode placeholders. The image is sent once, and its cells are text, so whatever is drawn over them, such as a dialog, covers it. In other terminals, and inside tmux, it's drawn in half blocks. tui reads pixels rather than files, so it needs no image decoder: decode a PNG or JPEG with the library of your choice.
+
+## Drawing at the terminal's pixel size
+
+A terminal scales an image to the cells it fills. An image built at a fixed pixel size looks blocky in a large window, because each of its pixels covers several device pixels. Terminals report their pixel size when asked: tui sends `CSI 16t` for one cell and `CSI 14t` for the screen as it takes the screen and again on every resize, and puts the answers on the frame.
+
+- `frame.cellSize` is one cell's `{ width, height }` in device pixels, or `null` when the terminal doesn't report it.
+- `frame.pixelSize` is the screen's `{ width, height }` in device pixels. When the terminal reports only a cell's size, it's the cell size times the screen's cells. It's `null` when neither report is known.
+
+To fill a rect with one image pixel per device pixel, build the image at `rect.columns * cellSize.width` by `rect.rows * cellSize.height` pixels. Rebuild it when the window resizes, and cache each size so a frame that changes nothing does no work.
+
+```ts
+import { runApp, text } from "tui"
+
+runApp({
+  view: (frame) => {
+    const cell = frame.cellSize
+    if (!cell) {
+      text(frame, 0, 0, "This terminal doesn't report its pixel size.")
+      return
+    }
+    const width = frame.rect.columns * cell.width
+    const height = frame.rect.rows * cell.height
+    text(frame, 0, 0, `${width}×${height} device pixels in ${cell.width}×${cell.height} px cells`)
+  },
+})
+```
+
+A test app reports a size of its own with `cellSize` or `pixelSize`: `createTestApp({ cellSize: { width: 9, height: 18 }, ... })`. When a test resizes, the screen's report describes the old window, so `resize` takes a new one: `app.resize(100, 40, { pixelSize: { width: 900, height: 720 } })`. A cell's report still holds across the resize. The `examples/image.ts` file uses this to draw its Mandelbrot set at the body's real pixel size.

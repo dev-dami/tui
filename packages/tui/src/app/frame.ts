@@ -2,6 +2,7 @@ import { type Cells, fill, type Rect, write } from "../cells/cells.ts"
 import type { StyleInput, Styles } from "../cells/style.ts"
 import type { AgentEntry } from "../primitive/primitive.ts"
 import type { Key } from "../terminal/keys.ts"
+import type { PixelSize } from "../terminal/terminal.ts"
 import { defaultTheme, type Theme } from "./theme.ts"
 
 /**
@@ -68,6 +69,16 @@ interface Frame {
   theme: Theme
   /** The whole screen. */
   rect: Rect
+  /**
+   * One cell's size in device pixels, as the terminal reports it, or null when it hasn't: an image
+   * drawn at `rect.columns * cellSize.width` by `rect.rows * cellSize.height` pixels is sharp.
+   */
+  cellSize: PixelSize | null
+  /**
+   * The screen's size in device pixels, from the terminal's report or from `cellSize` and the
+   * cells it has; null when neither says.
+   */
+  pixelSize: PixelSize | null
   /** Where the cursor shows, or null to hide it. A text input sets it while focused. */
   cursor: { x: number; y: number } | null
   /** Milliseconds from the app's start to this frame: what an animation is drawn at. */
@@ -162,6 +173,8 @@ function createFrame(
     styles,
     theme,
     rect: { x: 0, y: 0, columns: cells.columns, rows: cells.rows },
+    cellSize: null,
+    pixelSize: null,
     cursor: null,
     time: 0,
     delta: 0,
