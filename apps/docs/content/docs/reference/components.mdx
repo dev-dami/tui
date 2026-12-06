@@ -53,6 +53,78 @@ A row of tabs, one open at a time.
 
 Parts: `Root`, `List`. Left and Right open the tab beside it, Home and End the first and last. The view draws what `root.api.value()` says is open.
 
+## Button
+
+An action.
+
+| Prop           | Description                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| `disabled`     | Skips it in Tab order. It draws muted and takes no keys or clicks.                               |
+| `onPress(key)` | Enter or Space while focused, or a click. `key` is null when the program or an agent presses it. |
+
+Parts: `Root`, `Content`. `label` is drawn inside brackets when `Content` is given no body. `root.api.press()` presses it.
+
+## RadioGroup
+
+One choice among several.
+
+| Prop                                | Description                                                        |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `items`                             | `{ value, label }[]`, drawn by `Content` when it is given no body. |
+| `value`, `defaultValue`             | The chosen item's value.                                           |
+| `onValueChange(value, details)`     | Reasons: `list-navigation`, `item-press`, or `imperative`.         |
+| `highlighted`, `defaultHighlighted` | The item the keys are on.                                          |
+| `onHighlight(value, details)`       | Reasons: `list-navigation`, `item-press`, or `imperative`.         |
+| `loop`                              | Whether moving past either end goes around. True unless set.       |
+| `disabled`                          | Skips it in Tab order. It draws muted and takes no keys or clicks. |
+
+Parts: `Root`, `Content`. Up and Down, Left and Right, Home and End, the page keys, and typeahead move the highlight and choose as it moves; Space or Enter chooses the highlighted item. `root.api.select(value)` chooses an item.
+
+## Switch
+
+One setting that is on or off.
+
+| Prop                                | Description                                                        |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `checked`, `defaultChecked`         | Whether it is on.                                                  |
+| `onCheckedChange(checked, details)` | Reasons: `item-press` or `imperative`.                             |
+| `disabled`                          | Skips it in Tab order. It draws muted and takes no keys or clicks. |
+
+Parts: `Root`, `Content`. Space or Enter, or a click, toggles it. `label` is drawn beside the switch. `root.api.toggle()`, `root.api.setChecked(value)`, and `root.api.checked()` change and read it.
+
+## Slider
+
+A number in a range.
+
+| Prop                            | Description                                                        |
+| ------------------------------- | ------------------------------------------------------------------ |
+| `value`, `defaultValue`         | The value.                                                         |
+| `onValueChange(value, details)` | Reasons: `list-navigation`, `item-press`, or `imperative`.         |
+| `min`, `max`                    | The ends of the range. 0 and 100 unless set.                       |
+| `step`                          | How far a key moves it. 1 unless set.                              |
+| `disabled`                      | Skips it in Tab order. It draws muted and takes no keys or clicks. |
+
+Parts: `Root`, `Content`. Left and Down lower the value, Right and Up raise it, Home and End go to either end, PageUp and PageDown move ten steps, and a click on the track sets it. `label` is drawn before the track. `root.api.setValue(value)` and `root.api.stepBy(steps)` change it.
+
+## Select
+
+One item from a list, opened below the field.
+
+| Prop                                | Description                                                        |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `items`                             | `{ value, label }[]`, drawn by `Content` when it is given no body. |
+| `value`, `defaultValue`             | The chosen item's value.                                           |
+| `onValueChange(value, details)`     | Reasons: `item-press` or `imperative`.                             |
+| `open`, `defaultOpen`               | Whether the list is open.                                          |
+| `onOpenChange(open, details)`       | Reasons: `item-press`, `escape-key`, or `imperative`.              |
+| `highlighted`, `defaultHighlighted` | The item the keys are on while the list is open.                   |
+| `onHighlight(value, details)`       | Reasons: `list-navigation`, `item-press`, or `imperative`.         |
+| `placeholder`                       | Drawn dimmed when nothing is chosen.                               |
+| `loop`                              | Whether moving past either end goes around. True unless set.       |
+| `disabled`                          | Skips it in Tab order. It draws muted and takes no keys or clicks. |
+
+Parts: `Root`, `Content`. Enter or Space, or Down, opens the list. While it is open, the arrows and typeahead move the highlight, Enter or Space chooses, and Escape closes. `Content` draws the field and, when open, the list in the rows below it, so give it a rect with room for the list. `root.api.open()`, `root.api.close()`, and `root.api.select(value)` change it.
+
 ## Table
 
 Rows and columns, with the highlighted row picked.
