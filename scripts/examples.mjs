@@ -1,12 +1,15 @@
 // Runs the examples in examples/ through scriptc, either the static-coverage
-// check or a native build. Examples are discovered from the directory, work is
-// sharded across CI jobs by name, and each shard runs its examples with bounded
-// concurrency. On a pull request, --changed-base limits the run to the examples
-// the pull request changed plus a small smoke set; a change to the library, the
-// shared example code or the build tooling builds everything.
+// check, a native build, or a strict native build. Examples are discovered from
+// the directory, work is sharded across CI jobs by name, and each shard runs its
+// examples with bounded concurrency. On a pull request, --changed-base limits
+// the run to the examples the pull request changed plus a small smoke set; a
+// change to the library, the shared example code or the build tooling builds
+// everything. The strict mode always builds every example and the package's
+// three entry points, and asks scriptc to fail on every strict finding.
 //
 //   node scripts/examples.mjs build [options]
 //   node scripts/examples.mjs coverage [options]
+//   node scripts/examples.mjs strict [options]
 //
 // Options:
 //   --concurrency N     examples to run at once (default: from the CPU count)
@@ -43,12 +46,19 @@ const FULL_PATHS = [
   ".oxfmtrc.json",
 ]
 
+// The package's entry points, built alongside the examples in strict mode.
+const ENTRY_POINTS = [
+  { name: "entry-index", file: "packages/tui/scriptc/index.ts" },
+  { name: "entry-agent", file: "packages/tui/scriptc/agent/index.ts" },
+  { name: "entry-prompt", file: "packages/tui/scriptc/prompt/prompt.ts" },
+]
+
 function usage(message) {
   if (message) {
     console.error(`examples: ${message}`)
   }
   console.error(
-    "usage: node scripts/examples.mjs <build|coverage> [--concurrency N] [--shard I/N] [--changed-base REF] [--list]",
+    "usage: node scripts/examples.mjs <build|coverage|strict> [--concurrency N] [--shard I/N] [--changed-base REF] [--list]",
   )
   process.exit(message ? 2 : 0)
 }
@@ -78,7 +88,7 @@ function parse(argv) {
       usage()
     } else if (arg === "--list") {
       options.list = true
-    } else if (arg === "build" || arg === "coverage") {
+    } else if (arg === "build" || arg === "coverage" || arg === "strict") {
       if (modeSet) {
         usage("give one mode")
       }
@@ -159,17 +169,43 @@ function select(names, base) {
   return names.filter((name) => picked.has(name))
 }
 
+function selectPrograms(programs, names) {
+  const picked = new Set(names)
+  return programs.filter((target) => picked.has(target.name))
+}
+
 function hashOf(name) {
   return createHash("sha256").update(name).digest().readUInt32BE(0)
 }
 
-// Deal the examples out in a name-hash order so every shard gets about the same
-// number of them, and the same examples land together from one run to the next.
-function shardNames(names, index, shards) {
-  return names
-    .toSorted((a, b) => hashOf(a) - hashOf(b) || a.localeCompare(b))
+// The programs a mode runs: one per example, plus the package's entry points
+// in strict mode.
+function targets(mode) {
+  const programs = examples().map((name) => ({
+    name,
+    file: join("examples", `${name}.ts`),
+    out: join("build", name),
+  }))
+  if (mode !== "strict") {
+    return programs
+  }
+  return [
+    ...programs,
+    ...ENTRY_POINTS.map((entry) => ({
+      name: entry.name,
+      file: entry.file,
+      out: join("build", entry.name),
+    })),
+  ]
+}
+
+// Deal the programs out in a name-hash order so every shard gets about the same
+// number of them, and the same programs land together from one run to the next.
+function shardTargets(programs, index, shards) {
+  return programs
+    .toSorted((a, b) => hashOf(a.name) - hashOf(b.name) || a.name.localeCompare(b.name))
     .filter((_, position) => position % shards === index - 1)
-    .toSorted()
+    .toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
 function defaultConcurrency(mode) {
@@ -179,18 +215,17 @@ function defaultConcurrency(mode) {
   return mode === "coverage" ? Math.max(1, cores) : Math.max(1, Math.ceil(cores / 1.5))
 }
 
-function commandFor(mode, name) {
+function commandFor(mode, target) {
   const bin = join(
     ROOT,
     "node_modules",
     ".bin",
     process.platform === "win32" ? "scriptc.cmd" : "scriptc",
   )
-  const file = join("examples", `${name}.ts`)
   const args =
     mode === "coverage"
-      ? ["coverage", file, "--fail-on", "dynamic"]
-      : ["build", file, "-o", join("build", name)]
+      ? ["coverage", target.file, "--fail-on", "dynamic"]
+      : ["build", target.file, "-o", target.out, ...(mode === "strict" ? ["--strict"] : [])]
   return { bin, args }
 }
 
@@ -198,8 +233,8 @@ function seconds(ms) {
   return `${(ms / 1000).toFixed(1)}s`
 }
 
-function runExample(mode, name) {
-  const { bin, args } = commandFor(mode, name)
+function runExample(mode, target) {
+  const { bin, args } = commandFor(mode, target)
   const started = Date.now()
   return new Promise((done) => {
     const child = spawn(bin, args, { cwd: ROOT, shell: process.platform === "win32" })
@@ -211,72 +246,82 @@ function runExample(mode, name) {
       output += data
     })
     child.on("error", (error) => {
-      done({ name, ok: false, ms: Date.now() - started, output: `${output}${error.message}\n` })
+      done({
+        name: target.name,
+        args,
+        ok: false,
+        ms: Date.now() - started,
+        output: `${output}${error.message}\n`,
+      })
     })
     child.on("close", (code, signal) => {
-      done({ name, ok: code === 0, ms: Date.now() - started, output, signal })
+      done({ name: target.name, args, ok: code === 0, ms: Date.now() - started, output, signal })
     })
   })
 }
 
-async function runPool(names, concurrency, mode) {
+async function runPool(programs, concurrency, mode) {
   const results = []
   let next = 0
   async function worker() {
-    const name = names[next++]
-    if (name === undefined) {
+    const target = programs[next++]
+    if (target === undefined) {
       return
     }
-    const result = await runExample(mode, name)
+    const result = await runExample(mode, target)
     results.push(result)
-    console.log(`${result.ok ? "ok  " : "FAIL"} ${name} (${seconds(result.ms)})`)
+    console.log(`${result.ok ? "ok  " : "FAIL"} ${target.name} (${seconds(result.ms)})`)
     return worker()
   }
-  await Promise.all(Array.from({ length: Math.min(concurrency, names.length) }, worker))
+  await Promise.all(Array.from({ length: Math.min(concurrency, programs.length) }, worker))
   return results
 }
 
 async function main() {
   const options = parse(process.argv.slice(2))
-  const all = examples()
+  const all = targets(options.mode)
   if (all.length === 0) {
     console.error("examples: no examples found in examples/")
     process.exitCode = 1
     return
   }
 
-  const selected = select(all, options.changedBase)
-  const names = shardNames(selected, options.shard, options.shards)
+  // Strict mode always covers every program, so a changed-base selection does
+  // not apply to it.
+  const selected =
+    options.mode === "strict" ? all : selectPrograms(all, select(examples(), options.changedBase))
+  const programs = shardTargets(selected, options.shard, options.shards)
   const concurrency = options.concurrency ?? defaultConcurrency(options.mode)
 
   if (options.list) {
-    for (const name of names) {
-      console.log(name)
+    for (const target of programs) {
+      console.log(target.name)
     }
     return
   }
 
-  const total = names.length
+  const total = programs.length
   if (total === 0) {
-    console.log(`No examples in shard ${options.shard}/${options.shards} for this run.`)
+    console.log(`No programs in shard ${options.shard}/${options.shards} for this run.`)
     return
   }
 
+  const unit = options.mode === "strict" ? "program" : "example"
   mkdirSync(join(ROOT, "build"), { recursive: true })
   console.log(
-    `${options.mode === "coverage" ? "Checking coverage of" : "Building"} ${total} example${total === 1 ? "" : "s"} ` +
+    `${options.mode === "coverage" ? "Checking coverage of" : "Building"} ${total} ${unit}${total === 1 ? "" : "s"} ` +
       `(shard ${options.shard}/${options.shards}, ${concurrency} at a time)`,
   )
 
   const started = Date.now()
-  const results = await runPool(names, concurrency, options.mode)
+  const results = await runPool(programs, concurrency, options.mode)
   const elapsed = Date.now() - started
   const failed = results.filter((result) => !result.ok)
 
   if (failed.length > 0) {
     for (const result of failed) {
       console.log(`\n--- ${result.name} failed (${seconds(result.ms)})`)
-      console.log(`--- scriptc ${commandFor(options.mode, result.name).args.join(" ")}`)
+      console.log(`--- scriptc ${result.args.join(" ")}`)
       console.log(result.output.trimEnd() || `exited with ${result.signal ?? "an error"}`)
       console.log("---")
     }
@@ -288,7 +333,7 @@ async function main() {
   }
 
   console.log(
-    `\n${options.mode === "coverage" ? "Checked" : "Built"} ${total} example${total === 1 ? "" : "s"} in ${seconds(elapsed)}.`,
+    `\n${options.mode === "coverage" ? "Checked" : "Built"} ${total} ${unit}${total === 1 ? "" : "s"} in ${seconds(elapsed)}.`,
   )
 }
 

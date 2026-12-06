@@ -42,6 +42,30 @@ jobs:
       - run: pnpm --filter @tui/docs build
       - run: pnpm --filter @tui/docs test:routes
 
+  strict:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          # No pnpm cache: the restored store loses the execute bit scriptc's TypeScript server needs.
+      - run: pnpm install --frozen-lockfile
+      - name: scriptc version
+        id: scriptc
+        run: echo "version=$(node -p "require('./node_modules/scriptc/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.SCRIPTC_CACHE_DIR }}
+          key: scriptc-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.scriptc.outputs.version }}-${{ hashFiles('pnpm-lock.yaml') }}-strict-${{ github.sha }}
+          restore-keys: |
+            scriptc-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.scriptc.outputs.version }}-${{ hashFiles('pnpm-lock.yaml') }}-strict-
+            scriptc-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.scriptc.outputs.version }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - name: Build every entry point and example with --strict
+        run: pnpm build:strict
+
   native_shards:
     name: native (${{ matrix.shard }}/3)
     runs-on: macos-latest

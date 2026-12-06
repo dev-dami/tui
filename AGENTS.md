@@ -6,6 +6,7 @@ TUI SDK is a TypeScript library for terminal interfaces, built to compile with s
 
 - **Zero runtime dependencies** in shipped packages.
 - **Same behavior under Node and scriptc.** `pnpm coverage` must stay fully static (`scriptc coverage --fail-on dynamic`). Use only what scriptc's Node types declare.
+- **Strict clean.** Every example and the `index`, `agent` and `prompt` entry points must build with `scriptc build --strict` without diagnostics. `pnpm build:strict` builds all of them.
 - **Hot paths allocate nothing** once the app is running: drawing, diffing and key reading. Measure with `pnpm bench` before and after a change that touches them, and say what you measured.
 - **Every text loop consumes input.** A character wider than the room goes alone; nesting is capped. Hostile input gets a test.
 - **Code:** no semicolons, double quotes, braces on every body, no return type annotations, named exports listed at the end of each file, and rare comments. Every public export has JSDoc with `@stable` or `@experimental`.
@@ -13,7 +14,7 @@ TUI SDK is a TypeScript library for terminal interfaces, built to compile with s
 
 ## Commands
 
-- `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm format`, `pnpm coverage`, and `pnpm build:examples`: coverage can pass where a native build fails
+- `pnpm typecheck`, `pnpm test`, `pnpm lint`, `pnpm format`, `pnpm coverage`, `pnpm build:examples`, and `pnpm build:strict`: coverage can pass where a native build fails
 - `pnpm bench` for frames, `node benchmarks/start.ts` for start time (after `pnpm build:hello`)
 - `pnpm generate:width <ucd dir>` rebuilds the width tables from the Unicode Character Database
 

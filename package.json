@@ -17,6 +17,7 @@
     "build:prompt": "scriptc build examples/prompt.ts -o build/prompt",
     "build:chat": "scriptc build examples/chat.ts -o build/chat",
     "build:examples": "node scripts/examples.mjs build",
+    "build:strict": "node scripts/examples.mjs strict",
     "bench": "node benchmarks/render.ts",
     "bench:parts": "node benchmarks/parts.ts",
     "bench:node-vs-native": "node benchmarks/node-vs-native.ts",
@@ -27,11 +28,11 @@
     "docs:test": "pnpm --filter @tui/docs test && pnpm --filter @tui/docs test:routes"
   },
   "devDependencies": {
-    "@scriptc/types": "0.5.0",
+    "@scriptc/types": "0.5.1",
     "@types/node": "24.10.1",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
-    "scriptc": "0.5.0",
+    "scriptc": "0.5.1",
     "typescript": "7.0.2"
   }
 }

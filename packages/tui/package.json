@@ -66,6 +66,6 @@
     "node": ">=24"
   },
   "devDependencies": {
-    "@scriptc/types": "0.5.0"
+    "@scriptc/types": "0.5.1"
   }
 }
