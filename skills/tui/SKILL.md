@@ -250,6 +250,22 @@ console.log(app.screen().join("\n"))
 
 Use `widthOf`, `truncate`, and `wrap` from tui for display width. A wide character takes two columns, an emoji sequence can take two, and a combining mark takes none, so `string.length` is not a column count. `text` and `write` clip at the right edge and never split a wide character.
 
+## Design
+
+Paint the screen before anything else. Use three surfaces: `background` for `frame.rect`, `raised` for panels, and `overlay` for dialogs. Use one accent and semantic colors only for status.
+
+- The `Theme` roles are `primary`, `success`, `destructive`, `muted`, `highlight`, `selected`, `code`, `link`, `heading`, `border`, and `match`. There are no surface, warning, or info roles, so define those as `StyleInput` values.
+- Replace `defaultTheme.highlight`'s inverse selection with a background and a readable foreground. Replace `primary` and `code` when the terminal's palette 6 and 3 show as cyan and yellow.
+- Give one pane most of the screen. Inset the page, put a gap between panes, and leave padding inside a box.
+- Use `drawBox` for groups, `drawMeter` for one bounded value, `drawSparkline` for history, `Table` for aligned rows, and `createCanvas` for pixels.
+- Run the app at 80 by 24 and at a wide size, and read a `createTestApp(...).screen()` snapshot. Change one thing at a time.
+
+A text style replaces the background under it. On a painted surface, pass a merged style such as `mergeStyles(surface.raised, frame.theme.heading)` to `text`.
+
+Keep stdout for data. Pass `output: process.stderr` to `runApp` and to prompts, spinners, and progress bars. When `process.stdin.isTTY !== true`, prompts read one answer per line, so a pipe works. For `--json`, skip the interface and write only JSON to stdout.
+
+See [design reference](references/design.md) for the palette, a layout example, the built-in parts, and a check script.
+
 ## Prompts
 
 `tui/prompt` asks questions and shows work below the cursor, as a command does:
@@ -356,4 +372,5 @@ Node.js 24 runs the TypeScript file directly. `scriptc build` writes one executa
 ## References
 
 - [Component and frame reference](references/components.md): every component's props and parts, `ChangeDetails`, `Frame`, `runApp` options, the theme, and the test app.
+- [Design and terminal behavior](references/design.md): surfaces, accents, spacing, the built-in drawing parts, stderr output, and piped input.
 - [Recipes](references/patterns.md): a filter list with a test, a chat, a prompt flow, an agent server, and an animated frame.

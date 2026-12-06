@@ -1,6 +1,7 @@
 {
   "title": "Guides",
   "pages": [
+    "design",
     "motion",
     "graphics",
     "long-lists",
