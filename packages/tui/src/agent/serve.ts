@@ -13,16 +13,58 @@ import {
 /** What the app answers a request with: a tool's result, as JSON. */
 type Handler = (tool: string, steps: AgentStep[]) => string
 
+// A Unix socket path has a small limit (104 bytes on macOS, 108 on Linux), and on macOS the
+// temporary directory takes half of it: a name too long for the room left gets a short, stable
+// hash of itself, which the client computes the same way.
+const SOCKET_PATH_LIMIT = 100
+const SOCKET_FILE_LENGTH = 16
+
+// FNV-1a, in eight hex digits: the same name takes the same directory in every process.
+function hashOf(name: string) {
+  let value = 0x811c9dc5
+  for (let index = 0; index < name.length; index++) {
+    value ^= name.charCodeAt(index)
+    value = Math.imul(value, 0x01000193) >>> 0
+  }
+  return value.toString(16).padStart(8, "0")
+}
+
+// The directory's name under the root: the app's own, or a prefix and a hash when that wouldn't
+// leave room for the socket.
+function directoryNameOf(name: string, root: string) {
+  const cleaned = name.replace(/[^a-zA-Z0-9._-]/g, "_")
+  const room = SOCKET_PATH_LIMIT - root.length - 1 - SOCKET_FILE_LENGTH
+  if (cleaned.length <= room) {
+    return cleaned
+  }
+  const hash = hashOf(name)
+  if (room <= hash.length) {
+    return hash.slice(0, Math.max(1, room))
+  }
+  return `${cleaned.slice(0, room - hash.length - 1)}-${hash}`
+}
+
 // Each person's apps, each in a directory only they can open.
 function directoryOf(name: string) {
   const uid = process.getuid?.() ?? 0
   const root = join(tmpdir(), `tui-agent-${uid}`)
   mkdirSync(root, { recursive: true, mode: 0o700 })
   chmodSync(root, 0o700)
-  const directory = join(root, name.replace(/[^a-zA-Z0-9._-]/g, "_"))
+  const directory = join(root, directoryNameOf(name, root))
   mkdirSync(directory, { recursive: true, mode: 0o700 })
   chmodSync(directory, 0o700)
   return directory
+}
+
+/** The socket an app's agents connect to. @internal */
+function agentSocketPath(name: string) {
+  return join(directoryOf(name), `${process.pid}.sock`)
+}
+
+/** Says why an app has no agent socket, where a person can see it. @internal */
+function warnListen(name: string, error: unknown) {
+  const message = error instanceof Error ? error.message : String(error)
+  process.stderr.write(`tui: ${name} can't listen for agents: ${message}\n`)
 }
 
 // scriptc builds a TextDecoder as a dynamic object; outside `lines`, it stays off the hot path.
@@ -87,17 +129,50 @@ function stepsOf(input: Json | undefined): AgentStep[] {
 
 /**
  * Takes requests from `yourapp mcp` on a socket only this user can open, while the app runs.
- * Returns a function that stops.
+ * Returns a function that stops. A socket that can't be made is reported through `onError` and
+ * leaves the app running, instead of taking it down with an unhandled `error`.
  * @internal
  */
-function listenForAgents(name: string, handle: Handler) {
-  const path = join(directoryOf(name), `${process.pid}.sock`)
+function listenForAgents(
+  name: string,
+  handle: Handler,
+  onError: (error: unknown) => void = (error) => warnListen(name, error),
+) {
+  let path = ""
+  let server: ReturnType<typeof createServer> | null = null
+  let listening = false
+  let stopped = false
+  function stop() {
+    if (stopped) {
+      return
+    }
+    stopped = true
+    process.off("exit", stop)
+    if (server) {
+      server.close()
+      server = null
+    }
+    if (listening) {
+      listening = false
+      try {
+        unlinkSync(path)
+      } catch {
+        // Already gone.
+      }
+    }
+  }
+  try {
+    path = agentSocketPath(name)
+  } catch (error) {
+    onError(error)
+    return stop
+  }
   try {
     unlinkSync(path)
   } catch {
     // Nothing was there.
   }
-  const server = createServer((socket) => {
+  server = createServer((socket) => {
     socket.on(
       "data",
       lines((line) => {
@@ -113,15 +188,20 @@ function listenForAgents(name: string, handle: Handler) {
       }),
     )
   })
-  server.listen(path, () => chmodSync(path, 0o600))
-  function stop() {
-    server.close()
+  // A path too long or already taken, or a socket that later fails: say so once, then let go.
+  server.on("error", (error) => {
+    onError(error)
+    stop()
+  })
+  server.listen(path, () => {
     try {
-      unlinkSync(path)
-    } catch {
-      // Already gone.
+      chmodSync(path, 0o600)
+      listening = true
+    } catch (error) {
+      onError(error)
+      stop()
     }
-  }
+  })
   process.on("exit", stop)
   return stop
 }
@@ -293,4 +373,4 @@ function agentServer(options: AgentServerOptions) {
   }
 }
 
-export { agentServer, type AgentServerOptions, listenForAgents, serveMcp }
+export { agentServer, type AgentServerOptions, agentSocketPath, ask, listenForAgents, serveMcp }
