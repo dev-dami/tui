@@ -2,7 +2,7 @@ import { text } from "../app/frame.ts"
 import { mergeStyles } from "../app/theme.ts"
 import type { StyleInput } from "../cells/style.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
-import { scrollIntoView } from "../behaviors/scroll.ts"
+import { scrollIntoView, wheelKey, wheelOffset, wheelSteps } from "../behaviors/scroll.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
 import {
   type ChangeDetails,
@@ -44,6 +44,8 @@ interface ListboxProps extends RootProps {
    * `"manual"` waits for Enter or Space. `"manual"` unless set.
    */
   activation?: "automatic" | "manual"
+  /** Turns the wheel into Up and Down for this list, moving the highlight. False unless set. */
+  wheelAsArrows?: boolean
 }
 
 const NO_ITEMS: readonly ListboxItem[] = []
@@ -51,7 +53,8 @@ const NO_ITEMS: readonly ListboxItem[] = []
 /**
  * A list to pick one item from, always visible. Up and Down, Home and End, the page keys and
  * typeahead move the highlight; Enter or Space picks it. `Content` draws `items` and scrolls to
- * the highlight; give it a body to draw `Item`s of your own.
+ * the highlight; the wheel scrolls the view and leaves the highlight. Give it a body to draw
+ * `Item`s of your own.
  * @experimental
  */
 const Listbox = definePrimitive({
@@ -73,6 +76,12 @@ const Listbox = definePrimitive({
     ),
     /** The first row in view. */
     offset: 0,
+    /** The highlighted index drawn last: the view scrolls to it when it changes. */
+    shown: -1,
+    /** The height drawn last: a resize scrolls back to the highlight. */
+    shownRows: -1,
+    /** Whether the next draw scrolls the highlight into view, even when it didn't move. */
+    reveal: false,
   }),
   api: (context, state) => {
     const navigation = createListNavigation({ loop: context.props().loop ?? true })
@@ -94,6 +103,7 @@ const Listbox = definePrimitive({
       return state.highlighted.get() || values()[0] || ""
     }
     function select(value: string, key: Key | null) {
+      state.reveal = true
       state.highlighted.set(value, "item-press", key)
       return state.value.set(value, key ? "item-press" : "imperative", key)
     }
@@ -102,6 +112,7 @@ const Listbox = definePrimitive({
       if (!state.highlighted.set(value, "list-navigation", key)) {
         return
       }
+      state.reveal = true
       if (automatic()) {
         state.value.set(value, "list-navigation", key)
       }
@@ -133,8 +144,11 @@ const Listbox = definePrimitive({
       /** The values of its items: the `items` prop's, or the ones drawn last. */
       values,
       current,
-      /** Moves the highlight to an item. */
-      highlight: (value: string) => state.highlighted.set(value, "imperative", null),
+      /** Moves the highlight to an item, and scrolls it into view. */
+      highlight: (value: string) => {
+        state.reveal = true
+        return state.highlighted.set(value, "imperative", null)
+      },
       /** Picks an item. */
       select,
       /** What a key does in the list, as `Content` does with it. True when it did something. */
@@ -187,6 +201,29 @@ const Listbox = definePrimitive({
     const Content = slot("content", {
       focusable: true,
       keys: (key, content) => content.api.navigate(key),
+      wheel: (key, content) => {
+        if (content.props.wheelAsArrows) {
+          const arrow = wheelKey(key)
+          return arrow ? content.api.navigate(arrow) : false
+        }
+        const ticks = wheelSteps(key)
+        if (ticks === 0 || content.rect.rows === 0) {
+          return false
+        }
+        const items = content.api.items()
+        const next = wheelOffset(
+          content.state.offset,
+          ticks,
+          content.rect.rows,
+          items.length,
+          content.frame.wheelRows,
+        )
+        if (next === content.state.offset) {
+          return false
+        }
+        content.state.offset = next
+        return true
+      },
       draw: (content) => {
         const items = content.api.items()
         const at = content.api.current()
@@ -195,7 +232,19 @@ const Listbox = definePrimitive({
           items.findIndex((item) => item.value === at),
         )
         const { x, y, columns, rows } = content.rect
-        const offset = scrollIntoView(content.state.offset, index, rows, items.length)
+        // The view follows the highlight when the highlight moves, not when the wheel moved the
+        // view away from it.
+        let offset = Math.min(content.state.offset, Math.max(0, items.length - rows))
+        if (
+          content.state.reveal ||
+          index !== content.state.shown ||
+          rows !== content.state.shownRows
+        ) {
+          offset = scrollIntoView(offset, index, rows, items.length)
+          content.state.reveal = false
+          content.state.shown = index
+          content.state.shownRows = rows
+        }
         content.state.offset = offset
         for (let row = 0; row < rows && offset + row < items.length; row++) {
           Item(content, { x, y: y + row, columns, rows: 1 }, null, items[offset + row])

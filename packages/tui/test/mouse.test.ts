@@ -39,7 +39,7 @@ test("the mouse arrives as keys: buttons, drags, moves, the wheel and modifiers"
   assert.deepEqual(createKeyReader().read("\x1b[<128;1;1M\x1b[<0;0;1M\x1b[<0;1M"), [])
 })
 
-test("a click focuses the part under it and presses the item; the wheel moves it", () => {
+test("a click focuses the part under it and presses the item; the wheel scrolls the view", () => {
   const picked: string[] = []
   const items = ["one", "two", "three", "four"].map((value) => ({ value, label: value }))
   const app = createTestApp({
@@ -86,7 +86,8 @@ test("a click focuses the part under it and presses the item; the wheel moves it
   area.input(wheel(1, 1))
   area.input(wheel(1, 1))
   area.input(wheel(1, 1, false))
-  assert.deepEqual(scrolled, [1, 2, 1])
+  // A report counts as three rows, and the view stops at the end.
+  assert.deepEqual(scrolled, [3, 6, 3])
 })
 
 test("clicks check, open and pick in checkbox groups, tabs and tables, and place the cursor", () => {

@@ -53,6 +53,8 @@ interface Region {
   press: ((key: Key) => void) | null
   /** The part's own mouse handling; true when it took the event. */
   mouse: ((key: Key) => boolean) | null
+  /** The part's wheel handling; true when it took the event. */
+  wheel: ((key: Key) => boolean) | null
 }
 
 /**
@@ -103,6 +105,8 @@ interface Frame {
   graphicsOut: string[]
   /** @internal Whether parts keep their regions, for the mouse. */
   mouse: boolean
+  /** @internal Rows a wheel report scrolls a view, from the app's `wheelRows`. */
+  wheelRows: number
   /** @internal The parts drawn this frame, for the mouse. */
   regions: Region[]
   /** @internal The focusable part being drawn, which an item inside it gives the focus to. */
@@ -170,6 +174,7 @@ function createFrame(
     graphics: false,
     graphicsOut: [],
     mouse: false,
+    wheelRows: 3,
     regions: [],
     owner: "",
     focusables: [],

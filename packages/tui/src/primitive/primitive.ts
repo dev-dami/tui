@@ -207,6 +207,11 @@ interface PartOptions<State, Api, Props> {
    * it the focus. True when it took it.
    */
   mouse?: (key: Key, part: Part<State, Api, Props>) => boolean
+  /**
+   * Takes a wheel report under it in an app with `mouse`. True when it scrolled or otherwise
+   * handled it; false lets the report reach the part drawn under it, then the ones around it.
+   */
+  wheel?: (key: Key, part: Part<State, Api, Props>) => boolean
   /** While it's drawn, only parts inside it take keys: a dialog. */
   trap?: boolean
   /** What it draws around its body, first: a border. Returns the rect left inside it. */
@@ -472,14 +477,16 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
       if (frame.mouse) {
         const press = item.value ? options.press : undefined
         const mouse = options.mouse
+        const wheel = options.wheel
         const region = options.focusable ? focusId : owner
-        if (region || press || mouse) {
+        if (region || press || mouse || wheel) {
           frame.regions.push({
             rect,
             owner: region,
             trapped,
             press: press ? (key) => press(current, key) : null,
             mouse: mouse ? (key) => mouse(key, current) : null,
+            wheel: wheel ? (key) => wheel(key, current) : null,
           })
         }
       }

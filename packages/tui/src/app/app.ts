@@ -77,11 +77,24 @@ interface AppOptions {
   heldKeys?: boolean
   /**
    * Takes the mouse, on the alternate screen: a click focuses the part under it and presses an
-   * item, the wheel moves the part under it as the arrow keys do, and `frame.pointer` follows it.
-   * What no part takes goes to `keys`, as a `mouse` key. The terminal's own selection then needs
-   * Shift held, in most terminals.
+   * item, and `frame.pointer` follows it. The wheel scrolls the nearest scrollable part under it
+   * (a `ScrollArea`, `Listbox`, `Table` or `Tree`), without moving the focus or the selection, and
+   * bubbles to the scrollable part around it when it's at an end. What no part takes goes to
+   * `keys`, as a `mouse` key. The terminal's own selection then needs Shift held, in most
+   * terminals.
    */
   mouse?: boolean
+  /**
+   * Rows a wheel report scrolls a view: 3 unless set. A `ScrollArea`'s own `wheelRows` takes
+   * precedence.
+   */
+  wheelRows?: number
+  /**
+   * Turns the wheel into the arrow keys for every part, as earlier versions did: over a `Listbox`
+   * it moves the highlight. Parts can also opt in with their own `wheelAsArrows`. False unless
+   * set.
+   */
+  wheelAsArrows?: boolean
   /**
    * Lets AI agents use the app, from `agentServer` in `tui/agent`: only apps that import it carry
    * the code.
@@ -130,6 +143,13 @@ function arrowKey(name: KeyName): Key {
 
 function inside(rect: Rect, x: number, y: number) {
   return x >= rect.x && y >= rect.y && x < rect.x + rect.columns && y < rect.y + rect.rows
+}
+
+/** `value` as a count of rows, or `fallback` when it isn't one. */
+function positive(value: number | undefined, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : fallback
 }
 
 function sameBytes(first: Uint8Array, second: Uint8Array) {
@@ -576,6 +596,7 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
   }
 
   frame.mouse = options.mouse === true
+  frame.wheelRows = positive(options.wheelRows, 3)
 
   /** A mouse key: to the part under it, from the top, then the app's keys. */
   function point(item: Key, mouse: Mouse) {
@@ -583,6 +604,29 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     frame.pointer.y = mouse.y
     const trapping = frame.traps.length > 0
     const regions = frame.regions
+    // The wheel moves a view, never a selection: it goes to the nearest part under the pointer
+    // that takes it, then outward to the scrollable parts around it, then to the app's keys.
+    if (mouse.action.startsWith("scroll-") && !options.wheelAsArrows) {
+      for (let index = regions.length - 1; index >= 0; index--) {
+        const region = regions[index]
+        if (!region || (trapping && !region.trapped) || !inside(region.rect, mouse.x, mouse.y)) {
+          continue
+        }
+        const owner = region.owner ? targetOf(region.owner) : undefined
+        if (owner?.disabled) {
+          continue
+        }
+        if (region.wheel?.(item) || region.mouse?.(item)) {
+          frame.redraw()
+          return true
+        }
+      }
+      if (!trapping && options.keys?.(item, frame)) {
+        frame.redraw()
+        return true
+      }
+      return false
+    }
     for (let index = regions.length - 1; index >= 0; index--) {
       const region = regions[index]
       if (!region || (trapping && !region.trapped) || !inside(region.rect, mouse.x, mouse.y)) {

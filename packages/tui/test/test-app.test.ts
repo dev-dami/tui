@@ -53,8 +53,8 @@ test("a test app clicks what it finds on the screen, and turns the wheel", () =>
   app.wheel(15, 1, "down")
   app.wheel(15, 1, "down")
   app.wheel(15, 1, "up")
-  assert.deepEqual(scrolled, [1, 2, 1])
-  assert.equal(app.find("line 1")?.x, 12)
+  assert.deepEqual(scrolled, [3, 6, 3])
+  assert.equal(app.find("line 3")?.x, 12)
 })
 
 test("press sends Space as a terminal does, with its modifiers", () => {

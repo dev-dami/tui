@@ -1,7 +1,7 @@
 import { text } from "../app/frame.ts"
 import { mergeStyles } from "../app/theme.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
-import { scrollIntoView } from "../behaviors/scroll.ts"
+import { scrollIntoView, wheelKey, wheelOffset, wheelSteps } from "../behaviors/scroll.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
 import type { StyleInput } from "../cells/style.ts"
 import {
@@ -65,6 +65,8 @@ interface TreeProps extends RootProps {
   onHighlight?: (value: string, details: ChangeDetails) => void
   /** Whether moving past either end goes around. True unless set. */
   loop?: boolean
+  /** Turns the wheel into the arrow keys for this tree, moving the highlight. False unless set. */
+  wheelAsArrows?: boolean
 }
 
 /**
@@ -111,8 +113,8 @@ function flattenTree(items: readonly TreeItem[], expanded: readonly string[]) {
 /**
  * A tree to pick one node from. The keys move in the visible rows; Right expands a node or
  * moves to its first child, Left collapses it or moves to its parent; Enter or Space selects.
- * `Content` draws `items` and scrolls to the highlighted row; give it a body to draw `Item`s
- * of your own.
+ * `Content` draws `items` and scrolls to the highlighted row; the wheel scrolls the view and
+ * leaves the highlight. Give it a body to draw `Item`s of your own.
  * @experimental
  */
 const Tree = definePrimitive({
@@ -141,6 +143,12 @@ const Tree = definePrimitive({
     ),
     /** The first row in view. */
     offset: 0,
+    /** The highlighted index drawn last: the view scrolls to it when it changes. */
+    shown: -1,
+    /** The height drawn last: a resize scrolls back to the highlight. */
+    shownRows: -1,
+    /** Whether the next draw scrolls the highlight into view, even when it didn't move. */
+    reveal: false,
   }),
   api: (context, state) => {
     const navigation = createListNavigation({ loop: context.props().loop ?? true })
@@ -221,8 +229,13 @@ const Tree = definePrimitive({
       const next = nextOpen ? [...was, value] : was.filter((candidate) => candidate !== value)
       return state.expanded.set(next, reason, key)
     }
+    function moveTo(value: string, reason: string, key: Key | null) {
+      const changed = state.highlighted.set(value, reason, key)
+      state.reveal = true
+      return changed
+    }
     function select(value: string, key: Key | null) {
-      state.highlighted.set(value, "item-press", key)
+      moveTo(value, "item-press", key)
       return state.value.set(value, key ? "item-press" : "imperative", key)
     }
     function open(value: string, key: Key | null = null) {
@@ -252,7 +265,7 @@ const Tree = definePrimitive({
         }
         const child = all[index + 1]
         if (child && child.parent === onRow.value) {
-          state.highlighted.set(child.value, "list-navigation", key)
+          moveTo(child.value, "list-navigation", key)
           return true
         }
         return false
@@ -267,19 +280,19 @@ const Tree = definePrimitive({
           return true
         }
         if (onRow.parent) {
-          state.highlighted.set(onRow.parent, "list-navigation", key)
+          moveTo(onRow.parent, "list-navigation", key)
           return true
         }
         return false
       }
       const moved = navigation.move(values(), at, key)
       if (moved !== null) {
-        state.highlighted.set(moved, "list-navigation", key)
+        moveTo(moved, "list-navigation", key)
         return true
       }
       const found = typeahead.find(values(), labelOf, at, key)
       if (found !== null) {
-        state.highlighted.set(found, "list-navigation", key)
+        moveTo(found, "list-navigation", key)
         return true
       }
       const picks = key.name === "enter" || (key.name === "char" && key.text === " " && !key.ctrl)
@@ -304,8 +317,8 @@ const Tree = definePrimitive({
       isExpanded,
       /** Selects a node. */
       select,
-      /** Moves the highlight to a visible node. */
-      highlight: (value: string) => state.highlighted.set(value, "imperative", null),
+      /** Moves the highlight to a visible node, and scrolls it into view. */
+      highlight: (value: string) => moveTo(value, "imperative", null),
       /** Expands a node. */
       expand: (value: string) => open(value),
       /** Collapses a node. */
@@ -410,6 +423,29 @@ const Tree = definePrimitive({
     const Content = slot("content", {
       focusable: true,
       keys: (key, content) => content.api.navigate(key),
+      wheel: (key, content) => {
+        if (content.props.wheelAsArrows) {
+          const arrow = wheelKey(key)
+          return arrow ? content.api.navigate(arrow) : false
+        }
+        const ticks = wheelSteps(key)
+        if (ticks === 0 || content.rect.rows === 0) {
+          return false
+        }
+        const all = content.api.rows()
+        const next = wheelOffset(
+          content.state.offset,
+          ticks,
+          content.rect.rows,
+          all.length,
+          content.frame.wheelRows,
+        )
+        if (next === content.state.offset) {
+          return false
+        }
+        content.state.offset = next
+        return true
+      },
       draw: (content) => {
         const all = content.api.rows()
         const at = content.api.current()
@@ -418,7 +454,19 @@ const Tree = definePrimitive({
           all.findIndex((row) => row.value === at),
         )
         const { x, y, columns, rows } = content.rect
-        const offset = scrollIntoView(content.state.offset, index, rows, all.length)
+        // The view follows the highlight when the highlight moves, not when the wheel moved the
+        // view away from it.
+        let offset = Math.min(content.state.offset, Math.max(0, all.length - rows))
+        if (
+          content.state.reveal ||
+          index !== content.state.shown ||
+          rows !== content.state.shownRows
+        ) {
+          offset = scrollIntoView(offset, index, rows, all.length)
+          content.state.reveal = false
+          content.state.shown = index
+          content.state.shownRows = rows
+        }
         content.state.offset = offset
         for (let row = 0; row < rows && offset + row < all.length; row++) {
           Item(content, { x, y: y + row, columns, rows: 1 }, null, all[offset + row])

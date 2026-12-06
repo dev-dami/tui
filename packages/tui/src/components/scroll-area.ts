@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { scrollByKey } from "../behaviors/scroll.ts"
+import { scrollByKey, wheelKey, wheelOffset, wheelSteps } from "../behaviors/scroll.ts"
 import {
   type ChangeDetails,
   controllable,
@@ -18,18 +18,23 @@ interface ScrollAreaProps extends RootProps {
   /** The first row in view, controlled. */
   offset?: number
   defaultOffset?: number
-  /** Reasons: `keyboard` or `imperative`. */
+  /** Reasons: `keyboard`, `wheel` or `imperative`. */
   onOffsetChange?: (offset: number, details: ChangeDetails) => void
   /**
    * Keeps the end in view as more arrives, while it's scrolled to the end: a log's or a
    * chat's. Scrolling up stops it until the view is back at the end.
    */
   stickToEnd?: boolean
+  /** Rows a wheel report scrolls it: the app's `wheelRows`, or 3, unless set. */
+  wheelRows?: number
+  /** Turns the wheel into the arrow keys for this view, one row a report. False unless set. */
+  wheelAsArrows?: boolean
 }
 
 /**
  * Content taller than its view. The arrows scroll by a row, the page keys and Space by a page,
- * Home and End to either end. A bar on the right shows where the view is.
+ * Home and End to either end, and the wheel by `wheelRows` rows. A bar on the right shows where
+ * the view is.
  * @experimental
  */
 const ScrollArea = definePrimitive({
@@ -61,13 +66,10 @@ const ScrollArea = definePrimitive({
         ? most()
         : Math.min(state.offset.get(), most())
     }
-    function scrollTo(offset: number, key: Key | null) {
+    function scrollTo(offset: number, key: Key | null, reason = key ? "keyboard" : "imperative") {
       const before = current()
       const next = Math.max(0, Math.min(most(), offset))
-      if (
-        next !== state.offset.get() &&
-        !state.offset.set(next, key ? "keyboard" : "imperative", key)
-      ) {
+      if (next !== state.offset.get() && !state.offset.set(next, reason, key)) {
         return false
       }
       state.sticking = next >= most()
@@ -90,6 +92,14 @@ const ScrollArea = definePrimitive({
       scroll: (key: Key) => {
         const next = scrollByKey(current(), key, state.rows, total())
         return next !== null && scrollTo(next, key)
+      },
+      /** What a wheel report does: `step` rows, or nothing at an end. True when it scrolled. */
+      wheel: (key: Key, step: number) => {
+        const ticks = wheelSteps(key)
+        if (ticks === 0) {
+          return false
+        }
+        return scrollTo(wheelOffset(current(), ticks, state.rows, total(), step), key, "wheel")
       },
     }
   },
@@ -115,6 +125,13 @@ const ScrollArea = definePrimitive({
     const Viewport = slot("viewport", {
       focusable: true,
       keys: (key, viewport) => viewport.api.scroll(key),
+      wheel: (key, viewport) => {
+        const arrow = viewport.props.wheelAsArrows ? wheelKey(key) : null
+        if (arrow) {
+          return viewport.api.scroll(arrow)
+        }
+        return viewport.api.wheel(key, viewport.props.wheelRows ?? viewport.frame.wheelRows)
+      },
       decorate: (viewport) => {
         const { rect } = viewport
         const total = viewport.api.total()

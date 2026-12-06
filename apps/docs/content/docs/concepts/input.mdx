@@ -119,7 +119,31 @@ An open `Dialog` takes the focus and keeps the keys inside it until it closes. O
 
 ## Mouse
 
-An app with `mouse: true` takes the mouse on the alternate screen. A click focuses the part under it: it picks a `Listbox` item, checks a `CheckboxGroup` item, opens a tab, picks a `Table` row, and puts an `Input` or `Textarea` cursor where it lands. The wheel moves the part under it as the arrow keys do.
+An app with `mouse: true` takes the mouse on the alternate screen. A click focuses the part under it: it picks a `Listbox` item, checks a `CheckboxGroup` item, opens a tab, picks a `Table` row, and puts an `Input` or `Textarea` cursor where it lands.
+
+The wheel is its own input, not the arrow keys. It scrolls the nearest scrollable part under the pointer: a `ScrollArea`, `Listbox`, `Table`, or `Tree`. A report moves the view 3 rows; `wheelRows` on the app or on a `ScrollArea` sets another count. The highlight and the selection stay where they were. When that part is already at an end, the report bubbles to the scrollable part around it. A component given `wheelAsArrows` moves its highlight one row a report, as the arrow keys would, and the app's `wheelAsArrows` does that for every part.
+
+```ts
+import { createTestApp, ScrollArea, type Frame } from "tui"
+
+const messages = Array.from({ length: 100 }, (_, index) => `Message ${index}`)
+
+const app = createTestApp({
+  columns: 40,
+  rows: 6,
+  mouse: true,
+  // Three rows a wheel report, unless a view sets its own count.
+  wheelRows: 3,
+  view: (frame: Frame) => {
+    ScrollArea.Root(frame, { id: "chat", lines: messages, wheelRows: 5 }, (root) =>
+      ScrollArea.Viewport(root, frame.rect),
+    )
+  },
+})
+
+app.wheel(1, 1, "down")
+console.log(app.screen().join("\n"))
+```
 
 Anything no part takes, such as a release or a click on a canvas, goes to `keys` as a `mouse` key:
 
