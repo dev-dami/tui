@@ -613,14 +613,16 @@ test("the preview pane shows the selected example running", async () => {
     // An example's header row is left out: the pane starts with the row under it.
     app.press("escape")
     app.type("trace")
-    // Until the next example draws, the pane keeps the last frame of the one before.
-    assert.match(screen(), /╭─ Trace ─+╮/)
+    // Until the next example draws, the pane keeps the last frame of the one before, with its
+    // name: the name and the picture change together.
+    assert.match(screen(), /╭─ Table ─+╮/)
     assert.match(screen(), /unit tests +failed/)
     while (!/│ edge +█/.test(screen()) && Date.now() < deadline) {
       // oxlint-disable-next-line no-await-in-loop
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
     assert.match(screen(), /│ edge +█/)
+    assert.match(screen(), /╭─ Trace ─+╮/)
     assert.doesNotMatch(screen(), /│ trace GET/)
   } finally {
     launcher.close()
