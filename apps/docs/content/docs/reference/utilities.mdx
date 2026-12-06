@@ -22,6 +22,17 @@ for (const key of keys) {
 }
 ```
 
+## Keymaps
+
+`createKeymap(bindings)` collects named actions. It also accepts `{ bindings, disabledScopes }`.
+
+- `handle(key, scope?)` returns the action or `null`. Scopes resolve innermost first, then global bindings; a `when` that returns false falls through.
+- `help(scope?)` returns the active bindings with descriptions, in declaration order.
+- `setScopeEnabled(scope, enabled)` and `isScopeEnabled(scope)` turn a scope off and on.
+- `drawHelp(frame, rect, entries, options?)` draws one muted line and cuts it to the rect.
+
+See [Keybindings](/docs/concepts/keybindings) for the binding fields and an example.
+
 ## bindTerminal
 
 `bindTerminal(options)` takes over the terminal: the alternate screen, or the rows below the cursor when `inline`, raw keys, and bracketed paste. It restores the terminal on `restore()`, on SIGTERM, and on a crash.

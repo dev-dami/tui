@@ -69,6 +69,15 @@ export {
   type MouseButton,
 } from "./terminal/keys.ts"
 export {
+  createKeymap,
+  drawHelp,
+  type DrawHelpOptions,
+  type KeyBinding,
+  type KeyHelpEntry,
+  type Keymap,
+  type KeymapOptions,
+} from "./keymap/keymap.ts"
+export {
   bindTerminal,
   type Terminal,
   type TerminalInput,

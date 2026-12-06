@@ -1,0 +1,79 @@
+---
+title: Keybindings
+description: Name actions, bind keys, and draw a help line.
+type: conceptual
+---
+
+A keymap turns keys into named actions. Declare the bindings once, pass the active scope to `handle`, and draw the active bindings with `drawHelp` instead of writing shortcut checks and footer text in every app.
+
+```ts
+import assert from "node:assert/strict"
+import { createKeymap, createTestApp, drawHelp, type Frame } from "tui"
+
+const state = { editing: true, action: "" }
+
+const keymap = createKeymap([
+  { keys: ["ctrl+k", "f1"], action: "palette", description: "commands" },
+  {
+    keys: "ctrl+s",
+    action: "save",
+    description: "save",
+    scope: "editor",
+    when: () => state.editing,
+  },
+  { keys: "ctrl+s", action: "save-all", description: "save all", when: () => !state.editing },
+])
+
+const app = createTestApp({
+  columns: 46,
+  rows: 1,
+  view: (frame: Frame) => {
+    drawHelp(frame, frame.rect, keymap.help(state.editing ? "editor" : undefined))
+  },
+  keys: (key) => {
+    const action = keymap.handle(key, state.editing ? "editor" : undefined)
+    if (action === null) {
+      return false
+    }
+    state.action = action
+    return true
+  },
+})
+
+app.press("ctrl+s")
+assert.equal(state.action, "save")
+state.editing = false
+app.press("ctrl+s")
+assert.equal(state.action, "save-all")
+app.press("f1")
+assert.equal(state.action, "palette")
+console.log(app.screen()[0])
+```
+
+While the editor scope is active, Ctrl+S runs `save`. With the editor closed, the same key falls through to the global `save-all` binding. F1 and Ctrl+K both run `palette`. The last line prints `ctrl+k / f1 commands · ctrl+s save all`.
+
+## Bindings
+
+`createKeymap` takes an array of bindings, or an object with `bindings` and `disabledScopes`.
+
+| Field         | What it does                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| `keys`        | One shortcut or an array of shortcuts that run the action, such as `"ctrl+k"` or `["ctrl+s", "f2"]`.   |
+| `action`      | The value `handle` returns for the key.                                                                |
+| `description` | The text `help` and `drawHelp` show. A binding without one still handles keys and is left out of help. |
+| `when`        | Returns whether the binding applies now. A false result lets the key fall through.                     |
+| `scope`       | The scope the binding applies in. Omit it for a binding that applies in every scope.                   |
+
+Shortcuts use the same names as `matchesShortcut`, so `"up"`, `"ctrl+k"`, `"alt+enter"`, and `"shift+tab"` all work.
+
+## Scopes
+
+`handle(key, scope)` checks the active scopes before global bindings. Pass one scope name or an array with the innermost scope first. In a dialog inside an editor, `handle(key, ["dialog", "editor"])` lets a dialog binding win, then an editor binding, then a global binding.
+
+A scope can be turned off while the app runs. `setScopeEnabled("editor", false)` makes the editor bindings fall through to the next scope or to global bindings. `isScopeEnabled` reports the current state. Pass `disabledScopes` to `createKeymap` to start with scopes off.
+
+## Help
+
+`help(scope)` returns the active bindings that have a description, in declaration order. Each entry has `action`, `keys`, `description`, and `scope` when the binding has one. Bindings in a disabled scope, a scope that is not active, or a false `when` are left out.
+
+`drawHelp(frame, rect, entries)` draws the entries on one line, in `frame.theme.muted` by default. The line is cut to the rect's width with an ellipsis, and a character wider than the remaining room is never split. The options are `separator` (`" · "` by default), `style`, and `empty` for text to show when there are no entries. Pass `keymap.help(scope)` as the entries.
