@@ -27,6 +27,7 @@ import {
   bindTerminal,
   type PixelSize,
   plainOutput,
+  type SignalName,
   type TerminalInput,
   type TerminalOutput,
 } from "../terminal/terminal.ts"
@@ -103,6 +104,13 @@ interface AppOptions {
    * the code.
    */
   agent?: AppAgent
+  /**
+   * Runs when SIGHUP, SIGINT, SIGQUIT or SIGTERM ends the app, after the terminal is put back.
+   * Its promise is awaited, up to two seconds, before the process exits with the signal's code,
+   * so async cleanup can finish when a multiplexer pane closes the app. Errors are ignored and
+   * the app exits anyway.
+   */
+  onSignal?: (signal: SignalName) => void | Promise<void>
 }
 
 // How long a key counts as held after its last press, in a terminal that never says it's let go:
@@ -897,6 +905,8 @@ function runApp(options: AppOptions) {
   let due = 0
   let stoppedWith: number | null = null
   let awaiting = false
+  // A signal ends the app: the loop stops before the terminal is put back, so no frame follows it.
+  let halted = false
   let settleDone: ((code: number) => void) | null = null
   const completion = new Promise<number>((resolve) => {
     settleDone = resolve
@@ -924,7 +934,7 @@ function runApp(options: AppOptions) {
 
   function paint(final = false) {
     pending = false
-    if (!terminal) {
+    if (!terminal || halted) {
       return
     }
     if (loop.dirty) {
@@ -964,7 +974,7 @@ function runApp(options: AppOptions) {
 
   function animateFrame() {
     animator = null
-    if (terminal) {
+    if (terminal && !halted) {
       loop.frame.redraw()
     }
   }
@@ -972,7 +982,7 @@ function runApp(options: AppOptions) {
   /** Draws a frame each `interval`, on time: a late one doesn't make the next come sooner. */
   function tick() {
     ticker = null
-    if (!terminal) {
+    if (!terminal || halted) {
       return
     }
     loop.frame.redraw()
@@ -982,11 +992,24 @@ function runApp(options: AppOptions) {
   }
 
   loop.onDirty(() => {
-    if (!pending) {
+    if (!pending && !halted) {
       pending = true
       setImmediate(paint)
     }
   })
+
+  /** Stops the timers and animation before a signal puts the terminal back. */
+  function halt() {
+    halted = true
+    if (ticker) {
+      clearTimeout(ticker)
+      ticker = null
+    }
+    if (animator) {
+      clearTimeout(animator)
+      animator = null
+    }
+  }
 
   /**
    * Gives the terminal back, and leaves an inline app's last frame on screen: drawn again first,
@@ -1101,6 +1124,8 @@ function runApp(options: AppOptions) {
     plain,
     keyEvents: options.heldKeys ?? false,
     mouse: options.mouse === true && !inline,
+    onSignal: options.onSignal,
+    onSignalStart: halt,
     onKey: (item) => {
       if (!loop.key(item)) {
         unhandled(item)

@@ -35,21 +35,22 @@ runApp({
 })
 ```
 
-| Option          | Type                                  | Description                                                                             |
-| --------------- | ------------------------------------- | --------------------------------------------------------------------------------------- |
-| `view`          | `(frame: Frame) => void`              | Draws the whole screen. Called again for every frame that changed.                      |
-| `keys`          | `(key: Key, frame: Frame) => boolean` | Keys no focused part took. Return `true` when handled.                                  |
-| `output`        | `TerminalOutput`                      | Where frames and control sequences go. `process.stdout` by default.                     |
-| `input`         | `TerminalInput`                       | Where keys come from. `process.stdin` by default.                                       |
-| `colors`        | `ColorDepth`                          | Colors to draw in. Read from the environment by default.                                |
-| `theme`         | `Theme`                               | The styles components draw with. `defaultTheme` when it is not given.                   |
-| `rows`          | `number`                              | Draws inline in this many rows below the cursor, instead of on the alternate screen.    |
-| `fps`           | `number`                              | Draws this many frames a second. Without it, the app draws only when something changes. |
-| `heldKeys`      | `boolean`                             | Tracks which keys are down for `frame.held`.                                            |
-| `mouse`         | `boolean`                             | Takes the mouse on the alternate screen.                                                |
-| `wheelRows`     | `number`                              | Rows a wheel report scrolls a view. 3 unless set.                                       |
-| `wheelAsArrows` | `boolean`                             | Turns the wheel into the arrow keys for every part. False unless set.                   |
-| `agent`         | `AppAgent`                            | Lets AI agents use the app. `agentServer` from `tui/agent` makes one.                   |
+| Option          | Type                                            | Description                                                                             |
+| --------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `view`          | `(frame: Frame) => void`                        | Draws the whole screen. Called again for every frame that changed.                      |
+| `keys`          | `(key: Key, frame: Frame) => boolean`           | Keys no focused part took. Return `true` when handled.                                  |
+| `output`        | `TerminalOutput`                                | Where frames and control sequences go. `process.stdout` by default.                     |
+| `input`         | `TerminalInput`                                 | Where keys come from. `process.stdin` by default.                                       |
+| `colors`        | `ColorDepth`                                    | Colors to draw in. Read from the environment by default.                                |
+| `theme`         | `Theme`                                         | The styles components draw with. `defaultTheme` when it is not given.                   |
+| `rows`          | `number`                                        | Draws inline in this many rows below the cursor, instead of on the alternate screen.    |
+| `fps`           | `number`                                        | Draws this many frames a second. Without it, the app draws only when something changes. |
+| `heldKeys`      | `boolean`                                       | Tracks which keys are down for `frame.held`.                                            |
+| `mouse`         | `boolean`                                       | Takes the mouse on the alternate screen.                                                |
+| `wheelRows`     | `number`                                        | Rows a wheel report scrolls a view. 3 unless set.                                       |
+| `wheelAsArrows` | `boolean`                                       | Turns the wheel into the arrow keys for every part. False unless set.                   |
+| `agent`         | `AppAgent`                                      | Lets AI agents use the app. `agentServer` from `tui/agent` makes one.                   |
+| `onSignal`      | `(signal: SignalName) => void \| Promise<void>` | Runs when a signal ends the app. See [Signal cleanup](#signal-cleanup).                 |
 
 `runApp` returns an app object with `frame`, `stop()`, `exit(code?)`, `done()`, `redraw()`, `settle()`, `press(shortcut)`, `type(text)`, `screen()`, `focus(id)`, and `focused()`. `focus(id)` moves the focus to a component by its `id` or to a part by its id, and returns false when it takes no keys. `focused()` returns the focused part's id, or `""`.
 
@@ -64,6 +65,25 @@ const app = runApp({
 
 const code = await app.done()
 console.log(`The app stopped with ${code}. The terminal is back.`)
+```
+
+### Signal cleanup
+
+`onSignal` runs when SIGHUP, SIGINT, SIGQUIT, or SIGTERM ends the app. The terminal is put back before the hook runs. Its promise is awaited, up to two seconds, before the process exits with the signal's code, so async cleanup such as closing a file finishes first. Errors are ignored and the app exits anyway. The hook is registered again after a suspend and resume.
+
+```ts
+import { open } from "node:fs/promises"
+import { runApp, text } from "tui"
+
+const log = await open("app.log", "a")
+
+runApp({
+  view: (frame) => text(frame, 0, 0, "Logging to app.log. Ctrl+C stops."),
+  onSignal: async (signal) => {
+    await log.write(`Stopped by ${signal}\n`)
+    await log.close()
+  },
+})
 ```
 
 `output` takes any writable stream, such as `process.stderr`. The app reads its size, and whether it is a terminal, from that stream: pass `process.stderr` to keep stdout free for data another program reads. `input` takes a stream with the same shape as `process.stdin`.

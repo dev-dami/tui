@@ -81,6 +81,7 @@ export {
 export {
   bindTerminal,
   type PixelSize,
+  type SignalName,
   type Terminal,
   type TerminalInput,
   type TerminalOptions,
