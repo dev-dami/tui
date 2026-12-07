@@ -6,7 +6,7 @@ type: reference
 
 Every component takes the root props `id` (tells two instances apart and keeps their state), `label` (what it is called for agents), `agent` (`"secret"` shows its values as `"[redacted]"` to agents; `"hidden"` leaves it out), `theme` (roles to draw this instance with, each keeping the app theme's settings it does not set), and `style` (a style for its content, drawn over the role styles).
 
-The focus props are `autoFocus` (takes the focus when nothing else does), `tabIndex` (its place in Tab order, lowest first; parts of components without one follow in draw order), `disabled` (takes no keys and is skipped by Tab and `focus`), `onFocus(details)`, and `onBlur(details)`.
+The focus props are `autoFocus` (takes the focus when nothing else does), `tabIndex` (its place in Tab order, lowest first; parts of components without one follow in draw order), `focusable` (whether its parts take the focus at all; false leaves them out of Tab order and `focus`, and they take no keys, while the wheel under them still scrolls them), `disabled` (takes no keys, is skipped by Tab and `focus`, takes no clicks, and the wheel under it does nothing), `onFocus(details)`, and `onBlur(details)`. A negative `tabIndex` keeps a part out of Tab order but `focus` still reaches it; `focusable: false` means it never takes the focus.
 
 A part is drawn as `Part(parent, rect, body?, item?)`. A part's body draws inside it instead of its own content.
 
@@ -29,7 +29,7 @@ Picks one item from a list.
 | `wheelAsArrows`                           | Moves the highlight on the wheel instead of scrolling the view. False unless set.                   |
 | `anchor`                                  | `"top"` keeps the first row; `"end"` keeps the distance from the last row. `"top"` unless set.      |
 
-Parts: `Root`, `Content`, `Item`. `Content` takes the focus; Up and Down, Home and End, the page keys, Ctrl+P and Ctrl+N, and typeahead move the highlight; Enter or Space picks. With `selectionMode: "multiple"`, Space or Ctrl+Space toggles the highlighted item, Shift with the navigation keys extends the selection, and a click selects one item, Ctrl+click toggles it, and Shift+click extends from the anchor. The wheel scrolls the view and leaves the highlight where it is, unless `wheelAsArrows` is set.
+Parts: `Root`, `Content`, `Item`. `Content` takes the focus; Up and Down, Home and End, the page keys, Ctrl+P and Ctrl+N, and typeahead move the highlight; Enter or Space picks. With `focusable: false` it still scrolls with the wheel but takes no focus or keys. With `selectionMode: "multiple"`, Space or Ctrl+Space toggles the highlighted item, Shift with the navigation keys extends the selection, and a click selects one item, Ctrl+click toggles it, and Shift+click extends from the anchor. The wheel scrolls the view and leaves the highlight where it is, unless `wheelAsArrows` is set.
 
 ## CheckboxGroup
 
@@ -227,7 +227,7 @@ Content taller than its view.
 | `wheelRows`                       | Rows a wheel report scrolls it. The app's `wheelRows`, or 3, unless set.         |
 | `wheelAsArrows`                   | Turns the wheel into the arrow keys for this view, one row a report.             |
 
-Parts: `Root`, `Viewport`. `Viewport` takes the focus and the arrows scroll by a row, the page keys and Space by a page, Home and End to either end. The wheel scrolls it by `wheelRows` rows, and the wheel bubbles to the scrollable part around it at an end. A bar on the right shows where the view is. `root.api.scrollToEnd()`, `root.api.scrollToStart()`, `root.api.isAtEnd()`, and `root.api.isAtStart()` read and move it.
+Parts: `Root`, `Viewport`. `Viewport` takes the focus and the arrows scroll by a row, the page keys and Space by a page, Home and End to either end. With `focusable: false` it takes no focus or keys and the wheel still scrolls it. The wheel scrolls it by `wheelRows` rows, and the wheel bubbles to the scrollable part around it at an end. A bar on the right shows where the view is. `root.api.scrollToEnd()`, `root.api.scrollToStart()`, `root.api.isAtEnd()`, and `root.api.isAtStart()` read and move it.
 
 ## FocusDetails
 

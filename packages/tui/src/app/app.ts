@@ -520,6 +520,8 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     frame.privateParts.length = 0
     frame.regions.length = 0
     frame.owner = ""
+    frame.blocked = false
+    frame.keysHandler = null
     frame.animating = false
     const before = frame.focused
     const trapsBefore = openTraps
@@ -696,8 +698,7 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
         if (!region || (trapping && !region.trapped) || !inside(region.rect, mouse.x, mouse.y)) {
           continue
         }
-        const owner = region.owner ? targetOf(region.owner) : undefined
-        if (owner?.disabled) {
+        if (region.disabled) {
           continue
         }
         if (region.wheel?.(item) || region.mouse?.(item)) {
@@ -717,22 +718,28 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
         continue
       }
       const click = mouse.action === "press" && mouse.button === "left"
-      const owner = region.owner ? targetOf(region.owner) : undefined
-      if (click && region.owner && !owner?.disabled) {
+      if (click && region.owner && !region.disabled) {
         focus(region.owner, "click")
       }
-      if (!owner?.disabled && region.mouse?.(item)) {
+      if (!region.disabled && region.mouse?.(item)) {
         frame.redraw()
         return COMPONENT
       }
-      if (click && !owner?.disabled && (region.owner || region.press)) {
+      if (click && !region.disabled && (region.owner || region.press)) {
         region.press?.(item)
         frame.redraw()
         return COMPONENT
       }
       const arrow = ARROWS[mouse.action]
-      if (arrow && region.owner && !owner?.disabled) {
-        if (owner?.keys(arrowKey(arrow))) {
+      if (arrow && !region.disabled) {
+        const owner = region.owner ? targetOf(region.owner) : undefined
+        // The part under the pointer first, focused or not, then the part it is drawn in. A
+        // focusable part's region and its owner share one handler, so it runs once.
+        if (region.keys?.(arrowKey(arrow))) {
+          frame.redraw()
+          return COMPONENT
+        }
+        if (owner && owner.keys !== region.keys && owner.keys(arrowKey(arrow))) {
           frame.redraw()
           return COMPONENT
         }

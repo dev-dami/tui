@@ -36,7 +36,7 @@ A component is a `Root` plus one or more parts. Draw the root with the frame, it
 
 `Listbox.Content` scrolls to the highlight and draws `items` when it is given no body. `ScrollArea.Viewport` draws `lines`, or tells a body how many rows are in view with `total`. `Dialog.Content` draws a border and traps the keys. Every component also takes `theme` and `style` for that instance; see [Per-instance styles](#per-instance-styles).
 
-Roots also take the focus props: `autoFocus` asks for the focus when nothing else does, `tabIndex` sets the place in Tab order, `disabled` takes the component out of Tab order, and `onFocus(details)` and `onBlur(details)` hear each change once. The app moves the focus with `app.focus(id)`, where `id` is a component's `id` or one of its part ids, and reads it with `app.focused()`. Tab visits parts with a `tabIndex` first, lowest first, then the rest in draw order. A part built with `definePrimitive` can accept Tab itself with the `acceptsTab` slot option.
+Roots also take the focus props: `autoFocus` asks for the focus when nothing else does, `tabIndex` sets the place in Tab order, `focusable: false` leaves the component out of Tab order, `autoFocus` and `app.focus` and takes no keys while the wheel under it still scrolls it, `disabled` additionally stops clicks and the wheel, and `onFocus(details)` and `onBlur(details)` hear each change once. The app moves the focus with `app.focus(id)`, where `id` is a component's `id` or one of its part ids, and reads it with `app.focused()`. Tab visits parts with a `tabIndex` first, lowest first, then the rest in draw order. A part built with `definePrimitive` can accept Tab itself with the `acceptsTab` slot option.
 
 ## The state contract
 
@@ -110,6 +110,51 @@ runApp({ view })
 ```
 
 Space toggles the highlighted file, and Shift+Down extends the selection from the last file chosen. The footer reads the controlled `selectedValues` back as it changes.
+
+## Scroll without focus
+
+A scroll view beside a field takes the focus as soon as it is drawn, so the field never hears a key. `focusable: false` keeps the view out of the focus: the wheel over it still scrolls it, and the app keeps the keyboard on the field. The other scrollable components take the same prop. `disabled` is different: it stops the wheel as well as the keys.
+
+```ts
+import assert from "node:assert/strict"
+import { createTestApp, type Frame, Input, ScrollArea, split } from "tui"
+
+const lines = Array.from({ length: 12 }, (_, index) => `line ${index}`)
+const state = { offset: 0 }
+
+const app = createTestApp({
+  columns: 30,
+  rows: 4,
+  mouse: true,
+  view: (frame: Frame) => {
+    const [search, log] = split(frame.rect, "columns", [12, -1])
+    Input.Root(frame, { id: "search", autoFocus: true }, (root) =>
+      Input.Field(root, { ...search, rows: 1 }),
+    )
+    ScrollArea.Root(
+      frame,
+      {
+        id: "log",
+        lines,
+        focusable: false,
+        wheelRows: 1,
+        offset: state.offset,
+        onOffsetChange: (offset) => (state.offset = offset),
+      },
+      (root) => ScrollArea.Viewport(root, log),
+    )
+  },
+})
+
+assert.equal(app.focused(), "search/field")
+app.wheel(13, 2, "down")
+assert.equal(state.offset, 1)
+assert.equal(app.focused(), "search/field")
+assert.equal(app.focus("log"), false)
+console.log(app.screen().join("\n"))
+```
+
+The wheel scrolled the log while the search field kept the focus, and `app.focus` cannot move the focus to the log.
 
 ## Basic controls
 

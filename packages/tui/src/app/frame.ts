@@ -50,6 +50,10 @@ interface Region {
   /** The part that takes the focus when it's clicked: this one, or the part it's drawn in. */
   owner: string
   trapped: boolean
+  /** Whether the part is disabled: it takes no clicks, and no wheel report. */
+  disabled: boolean
+  /** The part's own keys, for a wheel turned into arrows under it. */
+  keys: ((key: Key) => boolean) | null
   /** An item's action, as Enter on it. */
   press: ((key: Key) => void) | null
   /** The part's own mouse handling; true when it took the event. */
@@ -126,6 +130,10 @@ interface Frame {
   regions: Region[]
   /** @internal The focusable part being drawn, which an item inside it gives the focus to. */
   owner: string
+  /** @internal Whether a part around the one being drawn is disabled. */
+  blocked: boolean
+  /** @internal The nearest part's keys below the one being drawn. */
+  keysHandler: ((key: Key) => boolean) | null
   /** @internal */
   focusables: Focusable[]
   /** @internal */
@@ -194,6 +202,8 @@ function createFrame(
     wheelRows: 3,
     regions: [],
     owner: "",
+    blocked: false,
+    keysHandler: null,
     focusables: [],
     focused: "",
     serial: serials++,
