@@ -2,7 +2,7 @@ import { type Frame, text } from "../app/frame.ts"
 import type { Rect } from "../cells/cells.ts"
 import type { StyleInput, Styles } from "../cells/style.ts"
 import { defaultTheme, mergeStyles, type Theme } from "../app/theme.ts"
-import { clusterAt, clusterEnd, clusterWidth, widthOf } from "../text/text.ts"
+import { clusterAt, clusterEnd, clusterWidth, isBreakingSpace, widthOf } from "../text/text.ts"
 
 /**
  * A run of text in one style, from `styles.style`.
@@ -302,11 +302,12 @@ function createMarkdown(styles: Styles, theme: Theme = defaultTheme) {
       used = 0
     }
     for (const piece of pieces) {
-      for (const word of piece.text.split(/(\s+)/)) {
+      // Only a space, tab or line break breaks a line: a no-break space stays in its word.
+      for (const word of piece.text.split(/([ \t\n]+)/)) {
         if (!word) {
           continue
         }
-        if (/^\s+$/.test(word)) {
+        if (isBreakingSpace(word[0] ?? "")) {
           // A space where a row ends is dropped, and none starts a row.
           if (used > 0 && used + 1 <= room) {
             add(" ", piece.flags, piece.url)

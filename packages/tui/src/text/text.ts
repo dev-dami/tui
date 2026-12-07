@@ -117,6 +117,15 @@ function clusterWidth(packed: number): NoThrow<number> {
  * as they're drawn.
  * @experimental
  */
+/**
+ * Whether a line may break at this character: a space, a tab, or a line break. A no-break space
+ * (U+00A0), a narrow no-break space (U+202F) and a word joiner (U+2060) are not.
+ * @internal
+ */
+function isBreakingSpace(char: string) {
+  return char === " " || char === "\t" || char === "\n" || char === "\r"
+}
+
 function widthOf(text: string, ambiguousWidth: number = 1): NoThrow<number> {
   let width = 0
   let index = 0
@@ -152,7 +161,7 @@ function wrap(text: string, columns: number, ambiguousWidth: number = 1) {
       const end = clusterEnd(packed)
       const cluster = paragraph.slice(index, end)
       index = end
-      if (cluster === " " || cluster === "\t") {
+      if (isBreakingSpace(cluster)) {
         if (used + 1 > room) {
           lines.push(line)
           line = ""
@@ -211,4 +220,14 @@ function truncate(text: string, columns: number, ellipsis = "…", ambiguousWidt
   return text.slice(0, index) + ellipsis
 }
 
-export { clusterAt, clusterEnd, clusterWidth, isControl, scan, truncate, widthOf, wrap }
+export {
+  clusterAt,
+  clusterEnd,
+  clusterWidth,
+  isBreakingSpace,
+  isControl,
+  scan,
+  truncate,
+  widthOf,
+  wrap,
+}

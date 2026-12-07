@@ -197,7 +197,7 @@ Text with a cursor, wrapped to its width.
 | `onSubmit(value, key)`          | Enter, typed on its own; `key` is null when the program or an agent submits. Without it, Enter starts a new line. |
 | `submitShortcut`                | `"enter"`, with Shift+Enter for a new line, or `"mod+enter"`, with Enter for a new line. `"enter"` unless set.    |
 
-Parts: `Root`, `Field`. A paste keeps its lines, and `root.api.rows(columns)` says how many rows the text needs. `root.api.clear()` empties the text.
+Parts: `Root`, `Field`. A paste keeps its lines, and `root.api.rows(columns)` says how many rows the text needs. `root.api.clear()` empties the text. Long lines break at spaces and tabs, never at a no-break space (U+00A0), a narrow no-break space (U+202F) or a word joiner (U+2060).
 
 ## Dialog
 

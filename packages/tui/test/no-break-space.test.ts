@@ -1,0 +1,42 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import {
+  createMarkdown,
+  createStyles,
+  createTestApp,
+  type Frame,
+  Textarea,
+  wrap,
+} from "../src/index.ts"
+
+function laid(source: string, columns: number) {
+  const markdown = createMarkdown(createStyles())
+  return markdown.lines(source, columns).map((line) => line.map((span) => span.text).join(""))
+}
+
+test("markdown keeps a no-break space inside its word", () => {
+  assert.deepEqual(laid("Image 1", 8), ["Image 1"])
+  assert.deepEqual(laid("Image 1", 8), ["Image 1"])
+  assert.deepEqual(laid("Image⁠1", 8), ["Image⁠1"])
+})
+
+test("markdown still breaks at the next real space", () => {
+  assert.deepEqual(laid("Image 1 two", 10), ["Image 1", "two"])
+})
+
+test("wrap keeps a no-break space in its word", () => {
+  assert.deepEqual(wrap("Image 1", 8), ["Image 1"])
+  assert.deepEqual(wrap("Image 1", 8), ["Image 1"])
+  assert.deepEqual(wrap("Image⁠1", 8), ["Image⁠1"])
+})
+
+test("textarea keeps a no-break space in its word", () => {
+  const app = createTestApp({
+    columns: 8,
+    rows: 2,
+    view: (frame: Frame) =>
+      Textarea.Root(frame, { defaultValue: "Image 1" }, (root) => Textarea.Field(root, frame.rect)),
+  })
+  assert.equal(app.screen()[0], "Image 1")
+  assert.equal(app.screen()[1] ?? "", "")
+})
