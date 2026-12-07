@@ -16,72 +16,91 @@ interface ButtonProps extends RootProps {
   onPress?: (key: Key | null) => void
 }
 
+function createButton() {
+  return definePrimitive({
+    name: "button",
+    state: (_context: PrimitiveContext<ButtonProps>) => EMPTY_STATE,
+    api: (context) => ({
+      /** Presses it, as Enter does. False when it's disabled or has no `onPress`. */
+      press: () => {
+        const press = context.props().onPress
+        if (context.props().disabled === true || !press) {
+          return false
+        }
+        press(null)
+        return true
+      },
+    }),
+    agent: (root) => ({
+      state: { disabled: root.props.disabled === true, label: root.props.label ?? "" },
+      items: [],
+      actions: {
+        press: () => {
+          if (root.props.disabled === true) {
+            return "it is disabled"
+          }
+          return root.api.press() ? "" : "it has no onPress"
+        },
+      },
+    }),
+    slots: (slot, Root) => {
+      const live = slot("content", {
+        focusable: true,
+        keys: (key, part) => {
+          if (!pressesKey(key)) {
+            return false
+          }
+          part.props.onPress?.(key)
+          return true
+        },
+        mouse: (key, part) => {
+          const mouse = key.mouse
+          if (mouse?.action !== "press" || mouse.button !== "left") {
+            return false
+          }
+          part.props.onPress?.(key)
+          return true
+        },
+        draw: (part) => drawButton(part),
+      })
+      const off = slot("content", { draw: (part) => drawButton(part) })
+      type ButtonPart = Parameters<typeof live>[0]
+      function drawButton(part: ButtonPart) {
+        const theme = part.frame.theme
+        const label = truncate(part.props.label ?? "", Math.max(0, part.rect.columns - 4))
+        const style =
+          part.props.disabled === true
+            ? theme.muted
+            : part.focused
+              ? mergeStyles(theme.primary, theme.highlight)
+              : theme.primary
+        text(part.frame, part.rect.x, part.rect.y, `[ ${label} ]`, style, part.rect)
+      }
+      return { Root, Content: skippable(live, off) }
+    },
+  })
+}
+
+type ButtonComponent = ReturnType<typeof createButton>
+
+let buttonInstance: ButtonComponent | undefined
+
+function buttonComponent(): ButtonComponent {
+  return (buttonInstance ??= createButton())
+}
+
 /**
  * An action. Enter or Space while it has the focus, or a click, calls `onPress`. `label` is drawn
  * inside brackets when `Content` is given no body.
  * @experimental
  */
-const Button = definePrimitive({
-  name: "button",
-  state: (_context: PrimitiveContext<ButtonProps>) => EMPTY_STATE,
-  api: (context) => ({
-    /** Presses it, as Enter does. False when it's disabled or has no `onPress`. */
-    press: () => {
-      const press = context.props().onPress
-      if (context.props().disabled === true || !press) {
-        return false
-      }
-      press(null)
-      return true
-    },
-  }),
-  agent: (root) => ({
-    state: { disabled: root.props.disabled === true, label: root.props.label ?? "" },
-    items: [],
-    actions: {
-      press: () => {
-        if (root.props.disabled === true) {
-          return "it is disabled"
-        }
-        return root.api.press() ? "" : "it has no onPress"
-      },
-    },
-  }),
-  slots: (slot, Root) => {
-    const live = slot("content", {
-      focusable: true,
-      keys: (key, part) => {
-        if (!pressesKey(key)) {
-          return false
-        }
-        part.props.onPress?.(key)
-        return true
-      },
-      mouse: (key, part) => {
-        const mouse = key.mouse
-        if (mouse?.action !== "press" || mouse.button !== "left") {
-          return false
-        }
-        part.props.onPress?.(key)
-        return true
-      },
-      draw: (part) => drawButton(part),
-    })
-    const off = slot("content", { draw: (part) => drawButton(part) })
-    type ButtonPart = Parameters<typeof live>[0]
-    function drawButton(part: ButtonPart) {
-      const theme = part.frame.theme
-      const label = truncate(part.props.label ?? "", Math.max(0, part.rect.columns - 4))
-      const style =
-        part.props.disabled === true
-          ? theme.muted
-          : part.focused
-            ? mergeStyles(theme.primary, theme.highlight)
-            : theme.primary
-      text(part.frame, part.rect.x, part.rect.y, `[ ${label} ]`, style, part.rect)
-    }
-    return { Root, Content: skippable(live, off) }
+const Button: ButtonComponent = {
+  Root(...args: Parameters<ButtonComponent["Root"]>) {
+    return buttonComponent().Root(...args)
   },
-})
+  Content(...args: Parameters<ButtonComponent["Content"]>) {
+    return buttonComponent().Content(...args)
+  },
+}
 
 export { Button, type ButtonProps }
