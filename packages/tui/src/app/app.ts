@@ -81,15 +81,25 @@ interface AppOptions {
    */
   heldKeys?: boolean
   /**
-   * Takes the mouse, on the alternate screen: a click focuses the part under it and presses an
-   * item, and `frame.pointer` follows it. The wheel scrolls the nearest scrollable part under it
+   * How much of the mouse the app takes on the alternate screen.
+   *
+   * `true` takes all of it: a click focuses the part under it and presses an item, and
+   * `frame.pointer` follows the pointer. The wheel scrolls the nearest scrollable part under it
    * (a `ScrollArea`, `Listbox`, `Table` or `Tree`), without moving the focus or the selection, and
    * bubbles to the scrollable part around it when it's at an end. What no part takes goes to
-   * `keys`, as a `mouse` key. With `{ motion: false }`, only clicks and the wheel are reported;
-   * pointer moves and drags don't arrive. Either way the terminal captures the mouse, so
-   * selecting text needs its override key: Shift in most terminals, Option in iTerm2. With
-   * `true`, moves and drags arrive too, for hover and drag handling. A view can change capture
-   * while it runs by setting `frame.mouse`.
+   * `keys`, as a `mouse` key.
+   *
+   * `{ motion: false }` takes clicks and the wheel only; pointer moves and drags don't arrive.
+   * Selecting text needs the terminal's override key: Shift in most terminals, Option in iTerm2
+   * and Terminal.app.
+   *
+   * `false`, the default, keeps the terminal's own selection on a plain drag and leaves alternate
+   * scroll on: the wheel arrives as Up/Down (and Left/Right) arrow keys, so the focused part
+   * scrolls or moves its highlight. The terminal reports no pointer position, so the part with
+   * the focus moves, not the part under the pointer. xterm, Ghostty, iTerm2, kitty, and WezTerm
+   * provide this; Terminal.app has a profile setting, Scroll alternate screen, instead.
+   *
+   * A view can change capture while it runs by setting `frame.mouse`.
    */
   mouse?: boolean | MouseOptions
   /**
@@ -98,9 +108,10 @@ interface AppOptions {
    */
   wheelRows?: number
   /**
-   * Turns the wheel into the arrow keys for every part, as earlier versions did: over a `Listbox`
-   * it moves the highlight. Parts can also opt in with their own `wheelAsArrows`. False unless
-   * set.
+   * Turns wheel reports into the arrow keys for every part, as earlier versions did: over a
+   * `Listbox` it moves the highlight. Parts can also opt in with their own `wheelAsArrows`.
+   * False unless set. With the mouse off (`false`), the terminal already sends the wheel as arrow
+   * keys, so this changes nothing there.
    */
   wheelAsArrows?: boolean
   /**

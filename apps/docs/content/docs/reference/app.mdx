@@ -35,22 +35,22 @@ runApp({
 })
 ```
 
-| Option          | Type                                            | Description                                                                             |
-| --------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `view`          | `(frame: Frame) => void`                        | Draws the whole screen. Called again for every frame that changed.                      |
-| `keys`          | `(key: Key, frame: Frame) => boolean`           | Keys no focused part took. Return `true` when handled.                                  |
-| `output`        | `TerminalOutput`                                | Where frames and control sequences go. `process.stdout` by default.                     |
-| `input`         | `TerminalInput`                                 | Where keys come from. `process.stdin` by default.                                       |
-| `colors`        | `ColorDepth`                                    | Colors to draw in. Read from the environment by default.                                |
-| `theme`         | `Theme`                                         | The styles components draw with. `defaultTheme` when it is not given.                   |
-| `rows`          | `number`                                        | Draws inline in this many rows below the cursor, instead of on the alternate screen.    |
-| `fps`           | `number`                                        | Draws this many frames a second. Without it, the app draws only when something changes. |
-| `heldKeys`      | `boolean`                                       | Tracks which keys are down for `frame.held`.                                            |
-| `mouse`         | `boolean \| { motion?: boolean }`               | Takes clicks and the wheel; `{ motion: false }` skips moves and drags.                  |
-| `wheelRows`     | `number`                                        | Rows a wheel report scrolls a view. 3 unless set.                                       |
-| `wheelAsArrows` | `boolean`                                       | Turns the wheel into the arrow keys for every part. False unless set.                   |
-| `agent`         | `AppAgent`                                      | Lets AI agents use the app. `agentServer` from `tui/agent` makes one.                   |
-| `onSignal`      | `(signal: SignalName) => void \| Promise<void>` | Runs when a signal ends the app. See [Signal cleanup](#signal-cleanup).                 |
+| Option          | Type                                            | Description                                                                                                                                     |
+| --------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view`          | `(frame: Frame) => void`                        | Draws the whole screen. Called again for every frame that changed.                                                                              |
+| `keys`          | `(key: Key, frame: Frame) => boolean`           | Keys no focused part took. Return `true` when handled.                                                                                          |
+| `output`        | `TerminalOutput`                                | Where frames and control sequences go. `process.stdout` by default.                                                                             |
+| `input`         | `TerminalInput`                                 | Where keys come from. `process.stdin` by default.                                                                                               |
+| `colors`        | `ColorDepth`                                    | Colors to draw in. Read from the environment by default.                                                                                        |
+| `theme`         | `Theme`                                         | The styles components draw with. `defaultTheme` when it is not given.                                                                           |
+| `rows`          | `number`                                        | Draws inline in this many rows below the cursor, instead of on the alternate screen.                                                            |
+| `fps`           | `number`                                        | Draws this many frames a second. Without it, the app draws only when something changes.                                                         |
+| `heldKeys`      | `boolean`                                       | Tracks which keys are down for `frame.held`.                                                                                                    |
+| `mouse`         | `boolean \| { motion?: boolean }`               | `true` takes clicks, moves and the wheel; `{ motion: false }` takes clicks and the wheel; `false` leaves native selection and alternate scroll. |
+| `wheelRows`     | `number`                                        | Rows a wheel report scrolls a view. 3 unless set.                                                                                               |
+| `wheelAsArrows` | `boolean`                                       | Turns the wheel into the arrow keys for every part. False unless set.                                                                           |
+| `agent`         | `AppAgent`                                      | Lets AI agents use the app. `agentServer` from `tui/agent` makes one.                                                                           |
+| `onSignal`      | `(signal: SignalName) => void \| Promise<void>` | Runs when a signal ends the app. See [Signal cleanup](#signal-cleanup).                                                                         |
 
 `runApp` returns an app object with `frame`, `stop()`, `exit(code?)`, `done()`, `redraw()`, `settle()`, `press(shortcut)`, `type(text)`, `screen()`, `focus(id)`, and `focused()`. `focus(id)` moves the focus to a component by its `id` or to a part by its id, and returns false when it takes no keys. `focused()` returns the focused part's id, or `""`.
 

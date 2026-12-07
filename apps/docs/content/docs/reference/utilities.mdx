@@ -37,18 +37,18 @@ See [Keybindings](/docs/concepts/keybindings) for the binding fields and an exam
 
 `bindTerminal(options)` takes over the terminal: the alternate screen, or the rows below the cursor when `inline`, raw keys, and bracketed paste. It restores the terminal on `restore()`, on SIGTERM, and on a crash.
 
-| Option      | Description                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------- |
-| `onKey`     | Gets every key, paste, and reply one at a time, except the terminal's pixel-size answers.               |
-| `onKeys`    | Gets each read's keys together, in order, except the pixel-size answers; `onKey` is the fallback.       |
-| `onResize`  | Called with `{ columns, rows }` when the terminal changes size.                                         |
-| `onPixels`  | Called with the size of one cell and of the screen in pixels, as the terminal reports them.             |
-| `inline`    | Keeps the main screen and draws in the rows below the cursor.                                           |
-| `onRestore` | Returns the bytes to write before the terminal is put back, such as an inline frame's end.              |
-| `keyEvents` | Asks for every key's press, repeat, and release, the modifiers as keys of their own, and focus reports. |
-| `mouse`     | Asks for the mouse; `{ motion: false }` reports clicks and the wheel only.                              |
+| Option      | Description                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------ |
+| `onKey`     | Gets every key, paste, and reply one at a time, except the terminal's pixel-size answers.                    |
+| `onKeys`    | Gets each read's keys together, in order, except the pixel-size answers; `onKey` is the fallback.            |
+| `onResize`  | Called with `{ columns, rows }` when the terminal changes size.                                              |
+| `onPixels`  | Called with the size of one cell and of the screen in pixels, as the terminal reports them.                  |
+| `inline`    | Keeps the main screen and draws in the rows below the cursor.                                                |
+| `onRestore` | Returns the bytes to write before the terminal is put back, such as an inline frame's end.                   |
+| `keyEvents` | Asks for every key's press, repeat, and release, the modifiers as keys of their own, and focus reports.      |
+| `mouse`     | Asks for the mouse; `{ motion: false }` reports clicks and the wheel only; false leaves alternate scroll on. |
 
-It returns `columns`, `rows`, `cellSize`, `pixelSize`, `write(bytes)`, `copy(text)`, `askBackground()`, `setMouse(capture)`, and `restore()`. `setMouse` changes capture while the app runs: `true` for moves and drags, `{ motion: false }` for clicks and the wheel, or false for none. `cellSize` and `pixelSize` are `{ width, height }` in pixels, or `null` until the terminal answers: `bindTerminal` asks with `CSI 16t` and `CSI 14t` when it takes the screen and on every resize.
+It returns `columns`, `rows`, `cellSize`, `pixelSize`, `write(bytes)`, `copy(text)`, `askBackground()`, `setMouse(capture)`, and `restore()`. `setMouse` changes capture while the app runs: `true` for moves and drags, `{ motion: false }` for clicks and the wheel, or false for none and alternate scroll. `cellSize` and `pixelSize` are `{ width, height }` in pixels, or `null` until the terminal answers: `bindTerminal` asks with `CSI 16t` and `CSI 14t` when it takes the screen and on every resize.
 
 ## Motion
 

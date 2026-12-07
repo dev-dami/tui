@@ -240,6 +240,73 @@ test("the mouse follows motion by default, or reports clicks and the wheel only"
   assert.match(clicks.text(), /\x1b\[\?1000l/, "clicks are given back")
 })
 
+test("the mouse off keeps alternate scroll on, and gives it back", () => {
+  const stream = fakeTerminal()
+  const terminal = bindTerminal({
+    input: stream.input,
+    output: stream.output,
+    mouse: false,
+    onKey: () => {},
+  })
+  const drawn = stream.text()
+  assert.match(drawn, /\x1b\[\?1007h/, "the wheel arrives as arrow keys")
+  assert.doesNotMatch(drawn, /\x1b\[\?100[0-3]h/, "no button reports are asked for")
+  const mark = drawn.length
+  terminal.restore()
+  const restored = stream.text().slice(mark)
+  assert.match(restored, /\x1b\[\?1007l/, "alternate scroll is given back")
+  assert.doesNotMatch(restored, /\x1b\[\?100[0-3]h/)
+})
+
+test("either capture mode turns alternate scroll off, and gives it back", () => {
+  for (const setting of [true, { motion: false }] as const) {
+    const stream = fakeTerminal()
+    const terminal = bindTerminal({
+      input: stream.input,
+      output: stream.output,
+      mouse: setting,
+      onKey: () => {},
+    })
+    assert.match(stream.text(), /\x1b\[\?1007l/, "the wheel is a mouse report")
+    const mark = stream.text().length
+    terminal.restore()
+    assert.match(stream.text().slice(mark), /\x1b\[\?1007l/, "alternate scroll is given back")
+  }
+})
+
+test("alternate scroll is given back on suspend and taken again on resume", async () => {
+  const stream = fakeTerminal()
+  const original = process.kill
+  process.kill = (pid, signal) => {
+    if (signal === "SIGTSTP") {
+      return true
+    }
+    return original.call(process, pid, signal)
+  }
+  try {
+    const terminal = bindTerminal({
+      input: stream.input,
+      output: stream.output,
+      mouse: false,
+      onKey: () => {},
+    })
+    let mark = stream.text().length
+    terminal.suspend()
+    const suspended = stream.text().slice(mark)
+    assert.match(suspended, /\x1b\[\?1007l/, "alternate scroll is given back")
+    assert.doesNotMatch(suspended, /\x1b\[\?100[0-3]h/, "no capture is asked for")
+    mark = stream.text().length
+    original.call(process, process.pid, "SIGCONT")
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const resumed = stream.text().slice(mark)
+    assert.match(resumed, /\x1b\[\?1007h/, "and taken again")
+    assert.doesNotMatch(resumed, /\x1b\[\?100[0-3]h/, "still no capture")
+    terminal.restore()
+  } finally {
+    process.kill = original
+  }
+})
+
 test("a clicks-only mouse is given back on suspend and taken again on resume", async () => {
   const stream = fakeTerminal()
   const original = process.kill
@@ -289,9 +356,11 @@ test("mouse capture can change while the app runs, and suspend keeps the change"
     let mark = stream.text().length
     terminal.setMouse(false)
     assert.match(stream.text().slice(mark), /\x1b\[\?1003l/, "capture turns off")
+    assert.match(stream.text().slice(mark), /\x1b\[\?1007h/, "alternate scroll comes back")
     mark = stream.text().length
     terminal.setMouse({ motion: false })
     assert.match(stream.text().slice(mark), /\x1b\[\?1000h/, "clicks and the wheel only")
+    assert.match(stream.text().slice(mark), /\x1b\[\?1007l/, "alternate scroll turns off")
     assert.doesNotMatch(stream.text().slice(mark), /\x1b\[\?1003h/)
     terminal.suspend()
     assert.match(stream.text().slice(mark), /\x1b\[\?1000l/, "the current capture is given back")

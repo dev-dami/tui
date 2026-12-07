@@ -120,8 +120,8 @@ interface Frame {
   graphicsOut: Uint8Array[]
   /**
    * Whether the app wants the mouse captured now. It starts from the app's `mouse` option; set
-   * it while drawing to switch capture after the frame. Off, the terminal takes the mouse back,
-   * so its own selection works with its usual modifier key.
+   * it while drawing to switch capture after the frame. Off, the terminal's own selection works
+   * with a plain drag, and the wheel arrives as arrow keys for the focused part.
    */
   mouse: boolean
   /** @internal Rows a wheel report scrolls a view, from the app's `wheelRows`. */

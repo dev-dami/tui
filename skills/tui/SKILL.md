@@ -185,7 +185,7 @@ A paste arrives as one `paste` key with all of its text, never as separate keys.
 
 ## Mouse
 
-Set `mouse: true` on `runApp`. A click focuses the part under it and presses the item under it. The wheel moves the part under it as the arrow keys do. `frame.pointer` is the cell the mouse was last at, `-1` for both until it moves.
+`mouse` on `runApp` has three modes. `true` takes clicks, moves, drags and the wheel: a click focuses the part under it and presses the item under it, and the wheel moves the part under it. `{ motion: false }` takes clicks and the wheel, without moves and drags. `false`, the default, takes nothing: the terminal's native selection works on a plain drag, and the wheel arrives as Up/Down (and Left/Right) arrow keys, so the focused part scrolls or moves its highlight rather than the part under the pointer. xterm, Ghostty, iTerm2, kitty and WezTerm scroll this way; Terminal.app needs its profile's **Scroll alternate screen** setting. `frame.pointer` is the cell the mouse was last at, `-1` for both until it moves.
 
 Events no part takes arrive in `keys` as `key.name === "mouse"` with `key.mouse`, for example a release or a click on a canvas:
 
@@ -214,7 +214,7 @@ app.click(5, 1)
 console.log(app.screen().join("\n"))
 ```
 
-The mouse is taken only on the alternate screen. An app drawn inline with `rows` never asks for it. While an app has the mouse, most terminals select text only with Shift held.
+The mouse is taken only on the alternate screen. An app drawn inline with `rows` never asks for it. While an app has the mouse (`true` or `{ motion: false }`), most terminals select text only with Shift held; iTerm2 and Terminal.app use Option.
 
 ## Layout and widths
 

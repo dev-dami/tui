@@ -135,19 +135,19 @@ Every change callback receives `details` after the new value.
 
 `runApp(options)` starts an app in the terminal and returns immediately. The app runs until it calls `stop` or `exit`, or until Ctrl+C when nothing else takes the key. Redraws are coalesced: any number of changes in one turn of the event loop draw one frame.
 
-| Option     | Type                                  | Description                                                                             |
-| ---------- | ------------------------------------- | --------------------------------------------------------------------------------------- |
-| `view`     | `(frame: Frame) => void`              | Draws the whole screen. Called again for every frame that changed.                      |
-| `keys`     | `(key: Key, frame: Frame) => boolean` | Keys no focused part took. Return `true` when handled.                                  |
-| `output`   | `TerminalOutput`                      | Where frames and control sequences go. `process.stdout` by default.                     |
-| `input`    | `TerminalInput`                       | Where keys come from. `process.stdin` by default.                                       |
-| `colors`   | `ColorDepth`                          | Colors to draw in. Read from the environment by default.                                |
-| `theme`    | `Theme`                               | The styles components draw with. `defaultTheme` when it is not given.                   |
-| `rows`     | `number`                              | Draws inline in this many rows below the cursor, instead of on the alternate screen.    |
-| `fps`      | `number`                              | Draws this many frames a second. Without it, the app draws only when something changes. |
-| `heldKeys` | `boolean`                             | Tracks which keys are down for `frame.held`.                                            |
-| `mouse`    | `boolean`                             | Takes the mouse on the alternate screen.                                                |
-| `agent`    | `AppAgent`                            | Lets agents use the app. `agentServer` from `tui/agent` makes one.                      |
+| Option     | Type                                  | Description                                                                                                     |
+| ---------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `view`     | `(frame: Frame) => void`              | Draws the whole screen. Called again for every frame that changed.                                              |
+| `keys`     | `(key: Key, frame: Frame) => boolean` | Keys no focused part took. Return `true` when handled.                                                          |
+| `output`   | `TerminalOutput`                      | Where frames and control sequences go. `process.stdout` by default.                                             |
+| `input`    | `TerminalInput`                       | Where keys come from. `process.stdin` by default.                                                               |
+| `colors`   | `ColorDepth`                          | Colors to draw in. Read from the environment by default.                                                        |
+| `theme`    | `Theme`                               | The styles components draw with. `defaultTheme` when it is not given.                                           |
+| `rows`     | `number`                              | Draws inline in this many rows below the cursor, instead of on the alternate screen.                            |
+| `fps`      | `number`                              | Draws this many frames a second. Without it, the app draws only when something changes.                         |
+| `heldKeys` | `boolean`                             | Tracks which keys are down for `frame.held`.                                                                    |
+| `mouse`    | `boolean \| { motion?: boolean }`     | Takes clicks, moves and the wheel, or clicks and the wheel; false leaves native selection and alternate scroll. |
+| `agent`    | `AppAgent`                            | Lets agents use the app. `agentServer` from `tui/agent` makes one.                                              |
 
 The returned app has `frame`, `stop()`, `exit(code?)`, `done()`, `redraw()`, `settle()`, `press(shortcut)`, `type(text)`, and `screen()`. `done()` returns a promise that settles with the code the app stopped with.
 

@@ -57,7 +57,7 @@ interface MouseOptions {
   /**
    * Whether pointer motion and drags arrive as `mouse` keys. True unless set; false reports
    * clicks and the wheel only. The terminal still captures the mouse, so selecting text needs
-   * its override key: Shift in most terminals, Option in iTerm2.
+   * its override key: Shift in most terminals, Option in iTerm2 and Terminal.app.
    */
   motion?: boolean
 }
@@ -114,7 +114,8 @@ interface TerminalOptions {
    * Asks for the mouse on the alternate screen: its buttons, moves and wheel, as `mouse` keys,
    * instead of the wheel scrolling as the arrow keys do. With `{ motion: false }`, only clicks
    * and the wheel are reported; the terminal still captures the mouse, so selecting text needs
-   * its override key. Inline, it's never asked for.
+   * its override key. False leaves alternate scroll on: a plain drag selects text, and the wheel
+   * arrives as Up/Down (and Left/Right) arrow keys. Inline, it's never asked for.
    */
   mouse?: boolean | MouseOptions
   /**
@@ -147,11 +148,15 @@ function pasteFramed() {
   return inputFramed
 }
 
-// The alternate screen, bracketed paste, the wheel scrolling as the arrow keys do, and the kitty
-// keyboard protocol's first level: Shift+Enter and Escape arrive as keys of their own. A terminal
-// without the protocol ignores it.
-const ENTER = "\x1b[?1049h\x1b[?2004h\x1b[?1007h\x1b[>1u\x1b[H\x1b[2J"
+// The alternate screen, bracketed paste, and the kitty keyboard protocol's first level:
+// Shift+Enter and Escape arrive as keys of their own. A terminal without the protocol ignores it.
+const ENTER = "\x1b[?1049h\x1b[?2004h\x1b[>1u\x1b[H\x1b[2J"
 const LEAVE = "\x1b[0m\x1b[?25h\x1b[<u\x1b[?1007l\x1b[?2004l\x1b[?1049l"
+// Alternate scroll mode: in the alternate screen, the wheel arrives as Up/Down (and Left/Right)
+// arrow keys, so the focused part scrolls without the terminal selecting text. xterm, Ghostty and
+// iTerm2 honor it; kitty and WezTerm do it themselves, and Terminal.app has a profile setting.
+const ALT_SCROLL_ON = "\x1b[?1007h"
+const ALT_SCROLL_OFF = "\x1b[?1007l"
 // Inline, only bracketed paste and the keyboard protocol.
 const ENTER_INLINE = "\x1b[?2004h\x1b[>1u"
 const LEAVE_INLINE = "\x1b[0m\x1b[?25h\x1b[<u\x1b[?2004l"
@@ -160,10 +165,9 @@ const LEAVE_INLINE = "\x1b[0m\x1b[?25h\x1b[<u\x1b[?2004l"
 const EVENTS_ON = "\x1b[<u\x1b[>27u\x1b[?1004h"
 const EVENTS_OFF = "\x1b[?1004l"
 // Every button, move and wheel turn, in the SGR form, which reaches any column.
-const MOUSE_ON = "\x1b[?1007l\x1b[?1003h\x1b[?1006h"
-// Clicks and the wheel only, in the same form: no motion or drag reports, so the terminal's
-// selection doesn't need Shift held.
-const MOUSE_CLICKS_ON = "\x1b[?1007l\x1b[?1000h\x1b[?1006h"
+const MOUSE_ON = ALT_SCROLL_OFF + "\x1b[?1003h\x1b[?1006h"
+// Clicks and the wheel only, in the same form: pointer moves and drags stay with the terminal.
+const MOUSE_CLICKS_ON = ALT_SCROLL_OFF + "\x1b[?1000h\x1b[?1006h"
 // Every mode either capture turns on, so one leave covers both.
 const MOUSE_OFF = "\x1b[?1006l\x1b[?1003l\x1b[?1000l"
 
@@ -523,8 +527,8 @@ function bindTerminal(options: TerminalOptions) {
 
   /**
    * Changes how much of the mouse the terminal sends while the app runs: `true` for moves and
-   * drags, `{ motion: false }` for clicks and the wheel, or false for none. The capture in force
-   * is the one given back on suspend, exit, or a signal.
+   * drags, `{ motion: false }` for clicks and the wheel, or false for none and alternate scroll.
+   * The capture in force is the one given back on suspend, exit, or a signal.
    */
   function setMouse(setting: boolean | MouseOptions) {
     const next = inline ? "off" : mouseMode(setting)
@@ -543,6 +547,9 @@ function bindTerminal(options: TerminalOptions) {
       write(MOUSE_ON)
     } else if (next === "clicks") {
       write(MOUSE_CLICKS_ON)
+    } else {
+      // Capture off: the wheel goes back to moving the focused part with arrow keys.
+      write(ALT_SCROLL_ON)
     }
   }
 
@@ -555,7 +562,13 @@ function bindTerminal(options: TerminalOptions) {
       write(
         (inline ? ENTER_INLINE : ENTER) +
           (options.keyEvents ? EVENTS_ON : "") +
-          (mouse === "motion" ? MOUSE_ON : mouse === "clicks" ? MOUSE_CLICKS_ON : ""),
+          (mouse === "motion"
+            ? MOUSE_ON
+            : mouse === "clicks"
+              ? MOUSE_CLICKS_ON
+              : inline
+                ? ""
+                : ALT_SCROLL_ON),
       )
     } else {
       // Plain output writes no modes anywhere, so bracketed paste goes to the input terminal
