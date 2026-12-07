@@ -7,7 +7,7 @@ type: reference
 ## Keys
 
 - `createKeyReader(options?)` returns `{ read(input), flush(), flushDelay() }`. It turns terminal bytes into `Key` values across reads: a paste or reply can arrive in pieces, and unknown escape sequences are skipped whole. A read that ends partway through a sequence holds its prefix; `flushDelay()` is how long to wait before `flush()` releases a lone Esc as `escape` or discards an unfinished prefix. The options are `escapeDelay` (25 ms) and `sequenceDelay` (250 ms).
-- `matchesShortcut(key, shortcut)` compares a key with a shortcut such as `"ctrl+k"`, `"alt+enter"`, or `"shift+tab"`.
+- `matchesShortcut(key, shortcut)` compares a key with a shortcut such as `"ctrl+k"`, `"alt+enter"`, or `"shift+tab"`. The space bar is `"space"`, with modifiers as `"ctrl+space"`.
 
 A `Key` has `name` (`KeyName`), `text`, `base`, `event` (`"press"`, `"repeat"`, or `"release"`), `ctrl`, `alt`, `shift`, `mouse?`, and `alone`. A `Mouse` has `action` (`"press"`, `"release"`, `"drag"`, `"move"`, or `"scroll-up"`, `"scroll-down"`, `"scroll-left"`, `"scroll-right"`), `button` (`"left"`, `"middle"`, `"right"`, or `"none"`), `x`, and `y`.
 

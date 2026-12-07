@@ -239,3 +239,34 @@ test("with every key's events: modifiers, the keypad, the focus, and what's neve
   const [typed] = reader.read("\x1b[97;1;7:57400u")
   assert.equal(typed.text, "a")
 })
+
+test("the space bar matches the shortcut space, with its modifiers", () => {
+  const reader = createKeyReader()
+  const space = reader.read(" ")[0]
+  assert.ok(space)
+  assert.equal(space.name, "char")
+  assert.ok(matchesShortcut(space, "space"))
+  assert.ok(matchesShortcut(space, "Space"))
+  assert.ok(!matchesShortcut(space, "ctrl+space"))
+  assert.ok(!matchesShortcut(space, "a"))
+  // Ctrl+Space as a terminal sends it, and as the kitty keyboard protocol does.
+  for (const bytes of ["\x00", "\x1b[32;5u"]) {
+    const key = reader.read(bytes)[0]
+    assert.ok(key)
+    assert.ok(matchesShortcut(key, "ctrl+space"))
+    assert.ok(!matchesShortcut(key, "space"))
+  }
+  const shifted = reader.read("\x1b[32;2u")[0]
+  assert.ok(shifted)
+  assert.ok(matchesShortcut(shifted, "shift+space"))
+  const alt = reader.read("\x1b ")[0]
+  assert.ok(alt)
+  assert.ok(matchesShortcut(alt, "alt+space"))
+  const both = reader.read("\x1b[32;6u")[0]
+  assert.ok(both)
+  assert.ok(matchesShortcut(both, "ctrl+shift+space"))
+  // A letter is still matched by its character.
+  const letter = reader.read("a")[0]
+  assert.ok(letter)
+  assert.ok(!matchesShortcut(letter, "space"))
+})

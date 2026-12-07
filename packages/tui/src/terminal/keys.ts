@@ -617,7 +617,8 @@ function createKeyReader(options: KeyReaderOptions = {}) {
 type KeyReader = ReturnType<typeof createKeyReader>
 
 /**
- * A shortcut like `"ctrl+k"`, `"alt+enter"` or `"shift+tab"`, matched against a key.
+ * A shortcut like `"ctrl+k"`, `"alt+enter"`, `"shift+tab"` or `"ctrl+space"`, matched against a
+ * key. The space bar is `"space"`.
  * @experimental
  */
 function matchesShortcut(item: Key, shortcut: string) {
@@ -627,7 +628,10 @@ function matchesShortcut(item: Key, shortcut: string) {
   if (wants("ctrl") !== item.ctrl || wants("alt") !== item.alt || wants("shift") !== item.shift) {
     return false
   }
-  return item.name === "char" ? item.text.toLowerCase() === name : item.name === name
+  if (item.name !== "char") {
+    return item.name === name
+  }
+  return item.text === " " ? name === "space" : item.text.toLowerCase() === name
 }
 
 export {
