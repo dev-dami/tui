@@ -219,14 +219,15 @@ Parts: `Root`, `Field`. A paste keeps its lines, and `root.api.rows(columns)` sa
 
 A box over everything else.
 
-| Prop                          | Description                                |
-| ----------------------------- | ------------------------------------------ |
-| `open`, `defaultOpen`         | Whether it is open.                        |
-| `onOpenChange(open, details)` | Reasons: `escape-key` or `imperative`.     |
-| `title`                       | Drawn in its border.                       |
-| `dismissible`                 | Whether Escape closes it. True unless set. |
+| Prop                          | Description                                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `open`, `defaultOpen`         | Whether it is open.                                                                                              |
+| `onOpenChange(open, details)` | Reasons: `escape-key` or `imperative`.                                                                           |
+| `title`                       | Drawn in its border.                                                                                             |
+| `keys(key)`                   | Each key while it is open, before its parts and before Tab moves the focus. Return true when it handled the key. |
+| `dismissible`                 | Whether Escape closes it. True unless set.                                                                       |
 
-Parts: `Root`, `Content`. While it is open, Tab moves only between its own parts, keys reach nothing behind it, and Escape closes it. `root.api.open()` and `root.api.close()` change it imperatively.
+Parts: `Root`, `Content`. While it is open, Tab moves only between its own parts, keys reach nothing behind it, and Escape closes it. `keys` sees every key while it is open, its parts' included, so a dialog can own a key vocabulary; Escape closes it unless `keys` handled Escape. `root.api.open()` and `root.api.close()` change it imperatively.
 
 ## ScrollArea
 
@@ -272,7 +273,7 @@ Every change callback receives `details` after the new value:
 
 ## definePrimitive
 
-`definePrimitive(definition)` builds a component on the same state, focus, and change contract as the built-in components. The definition has `name`, `state`, `api`, optional `keys` and `agent`, and `slots`. Each slot is made with `slot(name, options)`, where the options are `focusable`, `keys`, `style`, `present`, `press`, `mouse`, `wheel`, `trap`, `decorate`, `draw`, `disabled`, and `acceptsTab`. `acceptsTab` gives the part Tab while it is focused, before the focus moves.
+`definePrimitive(definition)` builds a component on the same state, focus, and change contract as the built-in components. The definition has `name`, `state`, `api`, optional `keys` and `agent`, and `slots`. Each slot is made with `slot(name, options)`, where the options are `focusable`, `keys`, `keysFirst`, `style`, `present`, `press`, `mouse`, `wheel`, `trap`, `decorate`, `draw`, `disabled`, and `acceptsTab`. A `keysFirst` slot inside a `trap` sees each key before the focused part, Tab included; `Dialog` uses it for its `keys` prop. `acceptsTab` gives the part Tab while it is focused, before the focus moves.
 
 ```ts
 import assert from "node:assert/strict"

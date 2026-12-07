@@ -242,6 +242,11 @@ interface PartOptions<State, Api, Props> {
   focusable?: boolean
   /** Its keys: while it's focused, or while it's an open dialog. True when it handled one. */
   keys?: (key: Key, part: Part<State, Api, Props>) => boolean
+  /**
+   * While it's an open trap, sees each key before the focused part, Tab included. True when it
+   * handled one. Unlike `keys`, it hears keys a part inside it would take too.
+   */
+  keysFirst?: (key: Key, part: Part<State, Api, Props>) => boolean
   /** Its style. */
   style?: (part: Part<State, Api, Props>) => StyleInput
   /** Whether it's drawn. */
@@ -569,6 +574,14 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
         frame.trapDepth++
         frame.traps.push(keys)
         frame.trapIds.push(focusId)
+        const first = options.keysFirst
+        if (first) {
+          frame.keysFirst.push({
+            trap: focusId,
+            owner: core.id,
+            keys: (key) => first(key, current),
+          })
+        }
       }
       const owner = frame.owner
       if (frame.mouse) {

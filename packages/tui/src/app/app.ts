@@ -540,6 +540,7 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     frame.cursor = null
     frame.trapDepth = 0
     frame.traps.length = 0
+    frame.keysFirst.length = 0
     frame.trapIds.length = 0
     frame.agents.length = 0
     frame.privateParts.length = 0
@@ -806,6 +807,32 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     if (item.mouse) {
       return point(item, item.mouse)
     }
+    // An open dialog's own keys see every key first, its parts' included. Only the innermost
+    // trap-like part answers, so a dialog behind it can't take a key it left.
+    const innermost = frame.trapIds[frame.trapIds.length - 1]
+    for (let index = frame.keysFirst.length - 1; index >= 0; index--) {
+      const entry = frame.keysFirst[index]
+      if (entry?.trap !== innermost) {
+        continue
+      }
+      // An agent may only reach a dialog's own keys when its step allows that component.
+      if (frame.keysFirstAllowed && !frame.keysFirstAllowed(entry.owner)) {
+        break
+      }
+      if (entry.keys(item)) {
+        frame.redraw()
+        return APP
+      }
+      break
+    }
+    // A dialog's keys can move the focus while forwarding a key. The agent step's policy must
+    // allow the part that would take it now, not only the focus deliver() started with.
+    if (frame.keysFirstAllowed) {
+      const current = frame.focusables.find((candidate) => candidate.id === frame.focused)
+      if (current && !frame.keysFirstAllowed(current.root)) {
+        return UNHANDLED
+      }
+    }
     if ((item.name === "tab" && !item.ctrl && !item.alt) || matchesShortcut(item, "shift+tab")) {
       // A part that takes Tab gets it first, for tab insertion or completion.
       const current = eligible().find((candidate) => candidate.id === frame.focused)
@@ -835,7 +862,12 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     }
     const trap = frame.traps[frame.traps.length - 1]
     if (trap) {
-      if (trap(item)) {
+      // The trap's own keys, such as Escape closing a dialog, belong to a component the agent's
+      // step must allow, like its keys-first handler.
+      const trapId = frame.trapIds[frame.trapIds.length - 1] ?? ""
+      const owner = trapId.slice(0, trapId.lastIndexOf("/"))
+      const allowed = !frame.keysFirstAllowed || (owner !== "" && frame.keysFirstAllowed(owner))
+      if (allowed && trap(item)) {
         frame.redraw()
         return APP
       }
