@@ -10,7 +10,7 @@ const EMPTY_STATE: ButtonState = {}
 
 /** @experimental */
 interface ButtonProps extends RootProps {
-  /** Whether it takes keys and clicks. A disabled button draws muted and Tab skips it. */
+  /** Whether it takes keys and clicks. A disabled button draws with the `disabled` role and Tab skips it. */
   disabled?: boolean
   /** Enter or Space while focused, or a click. `key` is null when the program or an agent presses it. */
   onPress?: (key: Key | null) => void
@@ -70,7 +70,7 @@ function createButton() {
         const label = truncate(part.props.label ?? "", Math.max(0, part.rect.columns - 4))
         const base =
           part.props.disabled === true
-            ? theme.muted
+            ? theme.disabled
             : part.focused
               ? mergeStyles(theme.primary, theme.highlight)
               : theme.primary

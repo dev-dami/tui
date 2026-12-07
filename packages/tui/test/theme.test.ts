@@ -7,6 +7,7 @@ import {
   createMarkdown,
   createStyles,
   createTestApp,
+  Dialog,
   defaultTheme,
   definePrimitive,
   Input,
@@ -15,6 +16,7 @@ import {
   mergeThemes,
   type PrimitiveContext,
   RadioGroup,
+  ScrollArea,
   type RootProps,
   Select,
   Slider,
@@ -23,6 +25,7 @@ import {
   Table,
   Tree,
   Tabs,
+  Textarea,
   text,
   type Theme,
 } from "../src/index.ts"
@@ -467,4 +470,170 @@ test("the default theme has a style for each state, and a theme merges by role",
   assert.equal(merged.selection.fg, 7)
   assert.equal(merged.selection.bg, 8)
   assert.equal(merged.primary, defaultTheme.primary)
+})
+
+/** A row or more of a 30-column screen. */
+function at(y: number, height = 1) {
+  return { x: 0, y, columns: 30, rows: height }
+}
+
+test("a disabled component draws with the disabled role", () => {
+  const marked: Theme = { ...defaultTheme, disabled: { fg: 5 } }
+  const rows = choices.map((choice) => ({ value: choice.value, cells: [choice.label] }))
+  const first = choices[0]?.value ?? ""
+  const app = createTestApp({
+    columns: 30,
+    rows: 24,
+    theme: marked,
+    view: (frame) => {
+      Button.Root(frame, { id: "button", label: "Go", disabled: true }, (root) =>
+        Button.Content(root, at(0)),
+      )
+      Switch.Root(frame, { id: "switch", label: "On", disabled: true }, (root) =>
+        Switch.Content(root, at(1)),
+      )
+      RadioGroup.Root(
+        frame,
+        { id: "radio", items: choices, value: first, disabled: true },
+        (root) => RadioGroup.Content(root, at(2, 2)),
+      )
+      Select.Root(frame, { id: "select", items: choices, value: first, disabled: true }, (root) =>
+        Select.Content(root, at(4)),
+      )
+      Slider.Root(frame, { id: "slider", defaultValue: 50, disabled: true }, (root) =>
+        Slider.Content(root, at(5)),
+      )
+      Listbox.Root(frame, { id: "list", items: choices, disabled: true }, (root) =>
+        Listbox.Content(root, at(6, 2)),
+      )
+      Table.Root(
+        frame,
+        { id: "table", columns: [{ label: "Name" }], rows, disabled: true },
+        (root) => Table.Content(root, at(8, 3)),
+      )
+      CheckboxGroup.Root(
+        frame,
+        { id: "checks", items: choices, value: [first], disabled: true },
+        (root) => CheckboxGroup.Content(root, at(11, 2)),
+      )
+      Tree.Root(frame, { id: "tree", items: choices, disabled: true }, (root) =>
+        Tree.Content(root, at(13, 2)),
+      )
+      Tabs.Root(frame, { id: "tabs", items: choices, value: first, disabled: true }, (root) =>
+        Tabs.List(root, at(15)),
+      )
+      Input.Root(frame, { id: "input", defaultValue: "text", disabled: true }, (root) =>
+        Input.Field(root, at(16)),
+      )
+      Textarea.Root(frame, { id: "area", defaultValue: "text", disabled: true }, (root) =>
+        Textarea.Field(root, at(17, 2)),
+      )
+    },
+  })
+  // Each one's first drawn cell, by the row it starts on and the column its text starts in.
+  const cells: [string, number, number][] = [
+    ["button", 0, 0],
+    ["switch", 0, 1],
+    ["radio mark", 0, 2],
+    ["radio label", 2, 2],
+    ["select", 0, 4],
+    ["slider track", 0, 5],
+    ["list", 1, 6],
+    ["table row", 0, 9],
+    ["checkbox mark", 0, 11],
+    ["checkbox label", 2, 11],
+    ["tree", 2, 13],
+    ["tabs", 1, 15],
+    ["input", 0, 16],
+    ["textarea", 0, 17],
+  ]
+  for (const [name, x, y] of cells) {
+    assert.equal(app.cell(x, y).fg, 5, name)
+  }
+})
+
+test("every cell of a disabled slider, and a disabled field's placeholder, is the disabled role", () => {
+  const marked: Theme = { ...defaultTheme, muted: { fg: 3 }, disabled: { fg: 5 } }
+  const app = createTestApp({
+    columns: 30,
+    rows: 4,
+    theme: marked,
+    view: (frame) => {
+      Slider.Root(
+        frame,
+        { id: "slider", label: "Volume", defaultValue: 50, disabled: true },
+        (root) => Slider.Content(root, at(0)),
+      )
+      Input.Root(frame, { id: "input", placeholder: "Name", disabled: true }, (root) =>
+        Input.Field(root, at(1)),
+      )
+      Textarea.Root(frame, { id: "area", placeholder: "Notes", disabled: true }, (root) =>
+        Textarea.Field(root, at(2, 2)),
+      )
+    },
+  })
+  const [slider = "", input = "", area = ""] = app.screen()
+  assert.ok(slider.startsWith("Volume"), slider)
+  assert.equal(input, "Name")
+  assert.equal(area, "Notes")
+  for (let x = 0; x < 30; x++) {
+    if (app.cell(x, 0).text !== " ") {
+      assert.equal(app.cell(x, 0).fg, 5, `slider column ${x}`)
+    }
+  }
+  assert.equal(app.cell(0, 1).fg, 5, "input placeholder")
+  assert.equal(app.cell(0, 2).fg, 5, "textarea placeholder")
+  // Not disabled, the label, the rest of the track and a placeholder are muted.
+  const live = createTestApp({
+    columns: 30,
+    rows: 2,
+    theme: marked,
+    view: (frame) => {
+      Slider.Root(frame, { id: "slider", label: "Volume", defaultValue: 50 }, (root) =>
+        Slider.Content(root, at(0)),
+      )
+      Input.Root(frame, { id: "input", placeholder: "Name" }, (root) => Input.Field(root, at(1)))
+    },
+  })
+  assert.equal(live.cell(0, 0).fg, 3)
+  assert.equal(live.cell(0, 1).fg, 3)
+})
+
+test("a dialog's border and a scroll bar are drawn on the instance's style", () => {
+  const app = createTestApp({
+    columns: 20,
+    rows: 8,
+    view: (frame) => {
+      ScrollArea.Root(
+        frame,
+        { id: "scroll", lines: ["a", "b", "c", "d", "e", "f"], style: { bg: 4 } },
+        (root) => ScrollArea.Viewport(root, { x: 0, y: 0, columns: 6, rows: 3 }),
+      )
+      Dialog.Root(frame, { id: "dialog", open: true, title: "T", style: { bg: 5 } }, (root) =>
+        Dialog.Content(root, { x: 8, y: 0, columns: 10, rows: 4 }, () => {}),
+      )
+    },
+  })
+  // The thumb, then the track under it.
+  assert.equal(app.cell(5, 0).bg, 4)
+  assert.equal(app.cell(5, 2).bg, 4)
+  // A corner of the border, its title, and the inside.
+  assert.equal(app.cell(8, 0).bg, 5)
+  assert.equal(app.cell(10, 0).bg, 5)
+  assert.equal(app.cell(9, 1).bg, 5)
+})
+
+test("a select with nothing chosen draws its placeholder muted", () => {
+  const app = createTestApp({
+    columns: 20,
+    rows: 2,
+    theme: { ...defaultTheme, muted: { fg: 8 } },
+    view: (frame) => {
+      Select.Root(frame, { id: "select", items: choices, placeholder: "Pick" }, (root) =>
+        Select.Content(root, { x: 0, y: 0, columns: 20, rows: 1 }),
+      )
+    },
+  })
+  assert.equal(app.screen()[0], "Pick ▸")
+  assert.equal(app.cell(0, 0).fg, 8)
 })

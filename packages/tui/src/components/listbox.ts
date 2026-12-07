@@ -321,7 +321,7 @@ function createListbox() {
           const theme = item.theme
           const selected = item.api.isSelected(item.value) ? theme.selected : NONE
           if (item.props.disabled === true) {
-            return mergeStyles(selected, theme.muted)
+            return mergeStyles(selected, theme.disabled)
           }
           return item.api.current() === item.value && item.focusWithin
             ? mergeStyles(selected, theme.highlight)

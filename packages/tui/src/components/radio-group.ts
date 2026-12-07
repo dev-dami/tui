@@ -35,7 +35,7 @@ interface RadioGroupProps extends RootProps {
   onHighlight?: (value: string, details: ChangeDetails) => void
   /** Whether moving past either end goes around. True unless set. */
   loop?: boolean
-  /** Whether it takes keys and clicks. A disabled group draws muted and Tab skips it. */
+  /** Whether it takes keys and clicks. A disabled group draws with the `disabled` role and Tab skips it. */
   disabled?: boolean
 }
 
@@ -225,12 +225,13 @@ function createRadioGroup() {
           const selectedStyle = selected ? theme.selected : NONE
           const base =
             part.props.disabled === true
-              ? theme.muted
+              ? mergeStyles(selectedStyle, theme.disabled)
               : current && part.focused
                 ? mergeStyles(selectedStyle, theme.highlight)
                 : selectedStyle
           const style = part.props.style ? instanceStyle(base, part.props.style) : base
-          const markBase = part.props.disabled === true || !selected ? theme.muted : theme.primary
+          const markBase =
+            part.props.disabled === true ? theme.disabled : selected ? theme.primary : theme.muted
           const mark = text(
             part.frame,
             x,

@@ -1,3 +1,4 @@
+import { instanceStyle } from "../app/theme.ts"
 import { paint } from "../app/frame.ts"
 import { drawBox } from "../draw/box.ts"
 import {
@@ -67,8 +68,14 @@ function createDialog() {
           paint(content.frame, content.rect, content.style)
           return drawBox(content.frame.cells, content.rect, {
             title: content.props.title ?? "",
-            style: content.frame.styles.style(theme.border),
-            titleStyle: content.frame.styles.style(theme.heading),
+            style: content.frame.styles.style(
+              content.props.style ? instanceStyle(theme.border, content.props.style) : theme.border,
+            ),
+            titleStyle: content.frame.styles.style(
+              content.props.style
+                ? instanceStyle(theme.heading, content.props.style)
+                : theme.heading,
+            ),
           })
         },
       })

@@ -43,7 +43,7 @@ interface SelectProps extends RootProps {
   placeholder?: string
   /** Whether moving past either end goes around. True unless set. */
   loop?: boolean
-  /** Whether it takes keys and clicks. A disabled select draws muted and Tab skips it. */
+  /** Whether it takes keys and clicks. A disabled select draws with the `disabled` role and Tab skips it. */
   disabled?: boolean
 }
 
@@ -278,12 +278,12 @@ function createSelect() {
         const room = Math.max(0, columns - 2)
         const line = `${truncate(label + shown, room)} ${open ? "▾" : "▸"}`
         const base = disabled
-          ? theme.muted
+          ? theme.disabled
           : part.focused
-            ? mergeStyles(chosen ? theme.selected : NONE, theme.highlight)
+            ? mergeStyles(chosen ? theme.selected : theme.muted, theme.highlight)
             : chosen
               ? theme.selected
-              : NONE
+              : theme.muted
         const style = part.props.style ? instanceStyle(base, part.props.style) : base
         text(part.frame, part.rect.x, part.rect.y, line, style, part.rect)
         if (!open) {

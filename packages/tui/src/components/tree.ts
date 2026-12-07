@@ -396,6 +396,9 @@ function createTree() {
         style: (item) => {
           const theme = item.theme
           const selected = item.state.value.get() === item.value ? theme.selected : NONE
+          if (item.props.disabled === true) {
+            return mergeStyles(selected, theme.disabled)
+          }
           return item.api.current() === item.value && item.focusWithin
             ? mergeStyles(selected, theme.highlight)
             : selected

@@ -184,15 +184,19 @@ function createCheckboxGroup() {
             }
             const on = content.api.checked(item.value)
             const chosen = on ? theme.selected : NONE
-            const highlighted =
-              item.value === at && content.focused ? mergeStyles(chosen, theme.highlight) : chosen
+            const disabled = content.props.disabled === true
+            const highlighted = disabled
+              ? mergeStyles(chosen, theme.disabled)
+              : item.value === at && content.focused
+                ? mergeStyles(chosen, theme.highlight)
+                : chosen
             const style = instanceStyle(highlighted, instance)
             const mark = text(
               content.frame,
               x,
               y + row,
               on ? "◼ " : "◻ ",
-              instanceStyle(on ? theme.primary : theme.muted, instance),
+              instanceStyle(disabled ? theme.disabled : on ? theme.primary : theme.muted, instance),
               content.rect,
             )
             const label = truncate(item.label || item.value, Math.max(0, x + columns - mark))

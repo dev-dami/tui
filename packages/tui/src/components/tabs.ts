@@ -135,7 +135,11 @@ function createTabs() {
             }
             const chosen = item.value === open ? theme.selected : theme.muted
             const highlighted =
-              item.value === open && list.focused ? mergeStyles(chosen, theme.highlight) : chosen
+              list.props.disabled === true
+                ? mergeStyles(chosen, theme.disabled)
+                : item.value === open && list.focused
+                  ? mergeStyles(chosen, theme.highlight)
+                  : chosen
             column = text(
               list.frame,
               column,

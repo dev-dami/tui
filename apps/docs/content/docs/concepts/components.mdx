@@ -158,7 +158,7 @@ The wheel scrolled the log while the search field kept the focus, and `app.focus
 
 ## Basic controls
 
-`Button`, `RadioGroup`, `Switch`, `Slider`, and `Select` are the controls a settings screen or dialog needs. Each is a `Root` and a focusable `Content` part. Each keeps its state the way the other components do, with a controlled prop, an uncontrolled default, and a change callback where it has a value. A control marked `disabled` draws muted, takes no keys or clicks, and Tab skips it.
+`Button`, `RadioGroup`, `Switch`, `Slider`, and `Select` are the controls a settings screen or dialog needs. Each is a `Root` and a focusable `Content` part. Each keeps its state the way the other components do, with a controlled prop, an uncontrolled default, and a change callback where it has a value. A component marked `disabled` draws with the theme's `disabled` role, takes no keys or clicks, and Tab skips it; that holds for every component, the lists and fields too.
 
 The example draws one of each. Tab moves the focus, the radio group chooses as its arrows move, and Enter on the button reads the settings the others changed.
 

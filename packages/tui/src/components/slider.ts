@@ -30,7 +30,7 @@ interface SliderProps extends RootProps {
   max?: number
   /** How far a key moves it. 1 unless set. */
   step?: number
-  /** Whether it takes keys and clicks. A disabled slider draws muted and Tab skips it. */
+  /** Whether it takes keys and clicks. A disabled slider draws with the `disabled` role and Tab skips it. */
   disabled?: boolean
 }
 
@@ -206,14 +206,15 @@ function createSlider() {
         const value = clamp(part.state.value.get(), min, max)
         const { label, valueText, start, width } = layout(part)
         const { x, y } = part.rect
-        text(part.frame, x, y, label, styleOf(theme.muted), part.rect)
+        const restStyle = styleOf(disabled ? theme.disabled : theme.muted)
+        text(part.frame, x, y, label, restStyle, part.rect)
         if (width > 0) {
           const fraction = max > min ? (value - min) / (max - min) : 0
           const knob = Math.min(width - 1, Math.max(0, Math.round(fraction * (width - 1))))
-          const filledStyle = styleOf(disabled ? theme.muted : theme.primary)
+          const filledStyle = styleOf(disabled ? theme.disabled : theme.primary)
           const knobStyle = styleOf(
             disabled
-              ? theme.muted
+              ? theme.disabled
               : part.focused
                 ? mergeStyles(theme.primary, theme.highlight)
                 : theme.primary,
@@ -223,17 +224,10 @@ function createSlider() {
             at = text(part.frame, at, y, FILLED.repeat(knob), filledStyle, part.rect)
           }
           at = text(part.frame, at, y, KNOB, knobStyle, part.rect)
-          text(
-            part.frame,
-            at,
-            y,
-            EMPTY.repeat(Math.max(0, width - knob - 1)),
-            styleOf(theme.muted),
-            part.rect,
-          )
+          text(part.frame, at, y, EMPTY.repeat(Math.max(0, width - knob - 1)), restStyle, part.rect)
         }
         const valueStyle = styleOf(
-          disabled ? theme.muted : part.focused ? mergeStyles(NONE, theme.highlight) : NONE,
+          disabled ? theme.disabled : part.focused ? mergeStyles(NONE, theme.highlight) : NONE,
         )
         text(
           part.frame,

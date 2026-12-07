@@ -443,7 +443,7 @@ function createTable() {
             }
             const base = content.api.isSelected(item.value) ? theme.selected : NONE
             const role = disabled
-              ? mergeStyles(base, theme.muted)
+              ? mergeStyles(base, theme.disabled)
               : item.value === at && content.focused
                 ? mergeStyles(base, theme.highlight)
                 : base
