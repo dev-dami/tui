@@ -25,6 +25,7 @@ import {
 import type { Rect } from "../cells/cells.ts"
 import {
   bindTerminal,
+  type MouseOptions,
   type PixelSize,
   plainOutput,
   type SignalName,
@@ -84,10 +85,12 @@ interface AppOptions {
    * item, and `frame.pointer` follows it. The wheel scrolls the nearest scrollable part under it
    * (a `ScrollArea`, `Listbox`, `Table` or `Tree`), without moving the focus or the selection, and
    * bubbles to the scrollable part around it when it's at an end. What no part takes goes to
-   * `keys`, as a `mouse` key. The terminal's own selection then needs Shift held, in most
-   * terminals.
+   * `keys`, as a `mouse` key. With `{ motion: false }`, only clicks and the wheel are reported;
+   * pointer moves and drags don't arrive. Either way the terminal captures the mouse, so
+   * selecting text needs its override key: Shift in most terminals, Option in iTerm2. With
+   * `true`, moves and drags arrive too, for hover and drag handling.
    */
-  mouse?: boolean
+  mouse?: boolean | MouseOptions
   /**
    * Rows a wheel report scrolls a view: 3 unless set. A `ScrollArea`'s own `wheelRows` takes
    * precedence.
@@ -673,7 +676,8 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     return item.name === "shift" || item.name === "ctrl" || item.name === "alt"
   }
 
-  frame.mouse = options.mouse === true
+  frame.mouse =
+    options.mouse === true || (typeof options.mouse === "object" && options.mouse !== null)
   frame.wheelRows = positive(options.wheelRows, 3)
 
   /** A mouse key: to the part under it, from the top, then the app's keys. */
@@ -1123,7 +1127,7 @@ function runApp(options: AppOptions) {
     inline,
     plain,
     keyEvents: options.heldKeys ?? false,
-    mouse: options.mouse === true && !inline,
+    mouse: inline ? false : (options.mouse ?? false),
     onSignal: options.onSignal,
     onSignalStart: halt,
     onKey: (item) => {

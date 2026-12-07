@@ -46,7 +46,7 @@ See [Keybindings](/docs/concepts/keybindings) for the binding fields and an exam
 | `inline`    | Keeps the main screen and draws in the rows below the cursor.                                           |
 | `onRestore` | Returns the bytes to write before the terminal is put back, such as an inline frame's end.              |
 | `keyEvents` | Asks for every key's press, repeat, and release, the modifiers as keys of their own, and focus reports. |
-| `mouse`     | Asks for the mouse on the alternate screen.                                                             |
+| `mouse`     | Asks for the mouse; `{ motion: false }` reports clicks and the wheel only.                              |
 
 It returns `columns`, `rows`, `cellSize`, `pixelSize`, `write(bytes)`, `copy(text)`, `askBackground()`, and `restore()`. `cellSize` and `pixelSize` are `{ width, height }` in pixels, or `null` until the terminal answers: `bindTerminal` asks with `CSI 16t` and `CSI 14t` when it takes the screen and on every resize.
 

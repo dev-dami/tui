@@ -49,6 +49,19 @@ interface PixelSize {
   height: number
 }
 
+/**
+ * What taking the mouse asks the terminal for.
+ * @experimental
+ */
+interface MouseOptions {
+  /**
+   * Whether pointer motion and drags arrive as `mouse` keys. True unless set; false reports
+   * clicks and the wheel only. The terminal still captures the mouse, so selecting text needs
+   * its override key: Shift in most terminals, Option in iTerm2.
+   */
+  motion?: boolean
+}
+
 /** @experimental */
 interface TerminalOptions {
   /**
@@ -99,9 +112,11 @@ interface TerminalOptions {
   onSignal?: (signal: SignalName) => void | Promise<void>
   /**
    * Asks for the mouse on the alternate screen: its buttons, moves and wheel, as `mouse` keys,
-   * instead of the wheel scrolling as the arrow keys do. Inline, it's never asked for.
+   * instead of the wheel scrolling as the arrow keys do. With `{ motion: false }`, only clicks
+   * and the wheel are reported; the terminal still captures the mouse, so selecting text needs
+   * its override key. Inline, it's never asked for.
    */
-  mouse?: boolean
+  mouse?: boolean | MouseOptions
   /**
    * Writes nothing but the frames' text: no alternate screen and no escape sequences. Keys are
    * still read from the input stream. Plain already when the output isn't a terminal, or
@@ -146,7 +161,11 @@ const EVENTS_ON = "\x1b[<u\x1b[>27u\x1b[?1004h"
 const EVENTS_OFF = "\x1b[?1004l"
 // Every button, move and wheel turn, in the SGR form, which reaches any column.
 const MOUSE_ON = "\x1b[?1007l\x1b[?1003h\x1b[?1006h"
-const MOUSE_OFF = "\x1b[?1006l\x1b[?1003l"
+// Clicks and the wheel only, in the same form: no motion or drag reports, so the terminal's
+// selection doesn't need Shift held.
+const MOUSE_CLICKS_ON = "\x1b[?1007l\x1b[?1000h\x1b[?1006h"
+// Every mode either capture turns on, so one leave covers both.
+const MOUSE_OFF = "\x1b[?1006l\x1b[?1003l\x1b[?1000l"
 
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
@@ -217,7 +236,12 @@ function bindTerminal(options: TerminalOptions) {
   const customOutput = options.output
   const reader = createKeyReader()
   const inline = options.inline ?? false
-  const mouse = options.mouse === true && !inline
+  const setting = options.mouse
+  const wantsMouse = setting === true || (typeof setting === "object" && setting !== null)
+  const mouse = wantsMouse && !inline
+  const mouseMotion =
+    setting === true ||
+    (typeof setting === "object" && setting !== null && setting.motion !== false)
   const plain =
     options.plain ??
     plainOutput(
@@ -496,7 +520,7 @@ function bindTerminal(options: TerminalOptions) {
       write(
         (inline ? ENTER_INLINE : ENTER) +
           (options.keyEvents ? EVENTS_ON : "") +
-          (mouse ? MOUSE_ON : ""),
+          (mouse ? (mouseMotion ? MOUSE_ON : MOUSE_CLICKS_ON) : ""),
       )
     } else {
       // Plain output writes no modes anywhere, so bracketed paste goes to the input terminal
@@ -674,6 +698,7 @@ export {
   base64,
   base64Bytes,
   bindTerminal,
+  type MouseOptions,
   pasteFramed,
   type PixelSize,
   plainOutput,

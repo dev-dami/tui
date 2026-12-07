@@ -80,6 +80,7 @@ export {
 } from "./keymap/keymap.ts"
 export {
   bindTerminal,
+  type MouseOptions,
   type PixelSize,
   type SignalName,
   type Terminal,

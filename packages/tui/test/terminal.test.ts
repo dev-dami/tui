@@ -201,12 +201,71 @@ test("giving back a stream with the mouse and key events puts every mode back", 
     "\x1b[?1004l",
     "\x1b[?1006l",
     "\x1b[?1003l",
+    "\x1b[?1000l",
     "\x1b[?25h",
     "\x1b[<u",
     "\x1b[?2004l",
     "\x1b[?1049l",
   ]) {
     assert.ok(drawn.includes(sequence), JSON.stringify(sequence))
+  }
+})
+
+test("the mouse follows motion by default, or reports clicks and the wheel only", () => {
+  const full = fakeTerminal()
+  const moved = bindTerminal({
+    input: full.input,
+    output: full.output,
+    mouse: true,
+    onKey: () => {},
+  })
+  assert.match(full.text(), /\x1b\[\?1003h/, "motion is tracked by default")
+  assert.doesNotMatch(full.text(), /\x1b\[\?1000h/)
+  moved.restore()
+  assert.match(full.text(), /\x1b\[\?1003l/, "every mode is given back")
+  assert.match(full.text(), /\x1b\[\?1000l/)
+
+  const clicks = fakeTerminal()
+  const still = bindTerminal({
+    input: clicks.input,
+    output: clicks.output,
+    mouse: { motion: false },
+    onKey: () => {},
+  })
+  const drawn = clicks.text()
+  assert.match(drawn, /\x1b\[\?1000h/, "clicks and the wheel are reported")
+  assert.match(drawn, /\x1b\[\?1006h/, "in the SGR form")
+  assert.doesNotMatch(drawn, /\x1b\[\?1003h/, "motion is not tracked")
+  still.restore()
+  assert.match(clicks.text(), /\x1b\[\?1000l/, "clicks are given back")
+})
+
+test("a clicks-only mouse is given back on suspend and taken again on resume", async () => {
+  const stream = fakeTerminal()
+  const original = process.kill
+  process.kill = (pid, signal) => {
+    if (signal === "SIGTSTP") {
+      return true
+    }
+    return original.call(process, pid, signal)
+  }
+  try {
+    const terminal = bindTerminal({
+      input: stream.input,
+      output: stream.output,
+      mouse: { motion: false },
+      onKey: () => {},
+    })
+    terminal.suspend()
+    assert.match(stream.text(), /\x1b\[\?1000l/, "the click mode is given back")
+    original.call(process, process.pid, "SIGCONT")
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const drawn = stream.text()
+    assert.match(drawn, /\x1b\[\?1000h/, "the click mode is taken again")
+    assert.doesNotMatch(drawn, /\x1b\[\?1003h/)
+    terminal.restore()
+  } finally {
+    process.kill = original
   }
 })
 

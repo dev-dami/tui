@@ -336,7 +336,7 @@ if (action === "exit") {
 }
 
 const FULLSCREEN_LEAVE =
-  "\x1b[?2026l\x1b[?1006l\x1b[?1003l\x1b[0m\x1b[?25h\x1b[<u\x1b[?1007l\x1b[?2004l\x1b[?1049l"
+  "\x1b[?2026l\x1b[?1006l\x1b[?1003l\x1b[?1000l\x1b[0m\x1b[?25h\x1b[<u\x1b[?1007l\x1b[?2004l\x1b[?1049l"
 const INLINE_LEAVE = "\x1b[?2026l\x1b[0m\x1b[?25h\x1b[<u\x1b[?2004l"
 const FULLSCREEN_ENTER =
   "\x1b[?1049h\x1b[?2004h\x1b[?1007h\x1b[>1u\x1b[H\x1b[2J\x1b[?1007l\x1b[?1003h\x1b[?1006h"
