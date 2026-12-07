@@ -88,7 +88,8 @@ interface AppOptions {
    * `keys`, as a `mouse` key. With `{ motion: false }`, only clicks and the wheel are reported;
    * pointer moves and drags don't arrive. Either way the terminal captures the mouse, so
    * selecting text needs its override key: Shift in most terminals, Option in iTerm2. With
-   * `true`, moves and drags arrive too, for hover and drag handling.
+   * `true`, moves and drags arrive too, for hover and drag handling. A view can change capture
+   * while it runs by setting `frame.mouse`.
    */
   mouse?: boolean | MouseOptions
   /**
@@ -888,6 +889,9 @@ function runApp(options: AppOptions) {
   const started = performance.now()
   const clock = () => performance.now() - started
   const loop = createLoop(options, columns, rows, clock)
+  // The capture to ask for when a view turns the mouse on: the app's setting, or all motion.
+  const capture = options.mouse === undefined || options.mouse === false ? true : options.mouse
+  let wantedMouse = loop.frame.mouse
   const plain = plainOutput(
     process.env,
     options.output ? options.output.isTTY === true : process.stdout.isTTY === true,
@@ -944,6 +948,11 @@ function runApp(options: AppOptions) {
     if (loop.dirty) {
       loop.frame.fps = measure(clock())
       loop.draw()
+    }
+    // A view that changed `frame.mouse` while drawing switches capture after the frame.
+    if (loop.frame.mouse !== wantedMouse) {
+      wantedMouse = loop.frame.mouse
+      terminal.setMouse(wantedMouse ? capture : false)
     }
     if (!loop.takeFrame()) {
       return

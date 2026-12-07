@@ -269,6 +269,72 @@ test("a clicks-only mouse is given back on suspend and taken again on resume", a
   }
 })
 
+test("mouse capture can change while the app runs, and suspend keeps the change", async () => {
+  const stream = fakeTerminal()
+  const original = process.kill
+  process.kill = (pid, signal) => {
+    if (signal === "SIGTSTP") {
+      return true
+    }
+    return original.call(process, pid, signal)
+  }
+  try {
+    const terminal = bindTerminal({
+      input: stream.input,
+      output: stream.output,
+      mouse: true,
+      onKey: () => {},
+    })
+    assert.match(stream.text(), /\x1b\[\?1003h/, "capture starts on")
+    let mark = stream.text().length
+    terminal.setMouse(false)
+    assert.match(stream.text().slice(mark), /\x1b\[\?1003l/, "capture turns off")
+    mark = stream.text().length
+    terminal.setMouse({ motion: false })
+    assert.match(stream.text().slice(mark), /\x1b\[\?1000h/, "clicks and the wheel only")
+    assert.doesNotMatch(stream.text().slice(mark), /\x1b\[\?1003h/)
+    terminal.suspend()
+    assert.match(stream.text().slice(mark), /\x1b\[\?1000l/, "the current capture is given back")
+    mark = stream.text().length
+    original.call(process, process.pid, "SIGCONT")
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.match(stream.text().slice(mark), /\x1b\[\?1000h/, "and taken again")
+    terminal.setMouse(false)
+    mark = stream.text().length
+    terminal.suspend()
+    assert.doesNotMatch(stream.text().slice(mark), /\x1b\[\?100[0-3]h/, "off stays off")
+    terminal.restore()
+  } finally {
+    process.kill = original
+  }
+})
+
+test("a view can switch mouse capture while the app runs", () => {
+  const stream = fakeTerminal()
+  const state = { mouse: true }
+  const app = runApp({
+    output: stream.output,
+    input: stream.input,
+    mouse: true,
+    view: (frame) => {
+      frame.mouse = state.mouse
+      text(frame, 0, 0, "hello")
+    },
+  })
+  assert.match(stream.text(), /\x1b\[\?1003h/, "capture starts on")
+  let mark = stream.text().length
+  state.mouse = false
+  app.redraw()
+  app.settle()
+  assert.match(stream.text().slice(mark), /\x1b\[\?1003l/, "the view turns capture off")
+  mark = stream.text().length
+  state.mouse = true
+  app.redraw()
+  app.settle()
+  assert.match(stream.text().slice(mark), /\x1b\[\?1003h/, "and on again")
+  app.stop()
+})
+
 test("a read's keys arrive together when the terminal gives them, and one at a time otherwise", () => {
   const stream = fakeTerminal()
   const batched: string[][] = []

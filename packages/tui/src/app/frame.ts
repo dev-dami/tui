@@ -114,7 +114,11 @@ interface Frame {
   graphics: boolean
   /** @internal What images send the terminal before the frame: their data and placements. */
   graphicsOut: string[]
-  /** @internal Whether parts keep their regions, for the mouse. */
+  /**
+   * Whether the app wants the mouse captured now. It starts from the app's `mouse` option; set
+   * it while drawing to switch capture after the frame. Off, the terminal takes the mouse back,
+   * so its own selection works with its usual modifier key.
+   */
   mouse: boolean
   /** @internal Rows a wheel report scrolls a view, from the app's `wheelRows`. */
   wheelRows: number

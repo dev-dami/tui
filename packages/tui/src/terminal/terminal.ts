@@ -167,6 +167,20 @@ const MOUSE_CLICKS_ON = "\x1b[?1007l\x1b[?1000h\x1b[?1006h"
 // Every mode either capture turns on, so one leave covers both.
 const MOUSE_OFF = "\x1b[?1006l\x1b[?1003l\x1b[?1000l"
 
+/** How much of the mouse the terminal sends: nothing, clicks and the wheel, or moves too. */
+type MouseMode = "off" | "clicks" | "motion"
+
+/** The capture a mouse setting asks for. */
+function mouseMode(setting: boolean | MouseOptions | undefined): MouseMode {
+  if (setting === undefined || setting === false) {
+    return "off"
+  }
+  if (setting === true) {
+    return "motion"
+  }
+  return setting.motion === false ? "clicks" : "motion"
+}
+
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 
 /** Text's UTF-8 bytes in base64, as the clipboard's escape sequence carries them. */
@@ -236,12 +250,8 @@ function bindTerminal(options: TerminalOptions) {
   const customOutput = options.output
   const reader = createKeyReader()
   const inline = options.inline ?? false
-  const setting = options.mouse
-  const wantsMouse = setting === true || (typeof setting === "object" && setting !== null)
-  const mouse = wantsMouse && !inline
-  const mouseMotion =
-    setting === true ||
-    (typeof setting === "object" && setting !== null && setting.motion !== false)
+  // The capture in force, which the app can change while it runs.
+  let mouse = inline ? "off" : mouseMode(options.mouse)
   const plain =
     options.plain ??
     plainOutput(
@@ -474,7 +484,7 @@ function bindTerminal(options: TerminalOptions) {
         // Ends a synchronized update a signal caught in the middle of.
         "\x1b[?2026l" +
           (options.keyEvents ? EVENTS_OFF : "") +
-          (mouse ? MOUSE_OFF : "") +
+          (mouse === "off" ? "" : MOUSE_OFF) +
           (inline ? LEAVE_INLINE : LEAVE),
       )
     }
@@ -511,6 +521,31 @@ function bindTerminal(options: TerminalOptions) {
     }
   }
 
+  /**
+   * Changes how much of the mouse the terminal sends while the app runs: `true` for moves and
+   * drags, `{ motion: false }` for clicks and the wheel, or false for none. The capture in force
+   * is the one given back on suspend, exit, or a signal.
+   */
+  function setMouse(setting: boolean | MouseOptions) {
+    const next = inline ? "off" : mouseMode(setting)
+    if (next === mouse) {
+      return
+    }
+    const previous = mouse
+    mouse = next
+    if (!bound || plain) {
+      return
+    }
+    if (previous !== "off") {
+      write(MOUSE_OFF)
+    }
+    if (next === "motion") {
+      write(MOUSE_ON)
+    } else if (next === "clicks") {
+      write(MOUSE_CLICKS_ON)
+    }
+  }
+
   /** Takes the terminal again, after a suspend. */
   function enter() {
     bound = true
@@ -520,7 +555,7 @@ function bindTerminal(options: TerminalOptions) {
       write(
         (inline ? ENTER_INLINE : ENTER) +
           (options.keyEvents ? EVENTS_ON : "") +
-          (mouse ? (mouseMotion ? MOUSE_ON : MOUSE_CLICKS_ON) : ""),
+          (mouse === "motion" ? MOUSE_ON : mouse === "clicks" ? MOUSE_CLICKS_ON : ""),
       )
     } else {
       // Plain output writes no modes anywhere, so bracketed paste goes to the input terminal
@@ -685,6 +720,8 @@ function bindTerminal(options: TerminalOptions) {
         write("\x1b]11;?\x1b\\")
       }
     },
+    /** Changes how much of the mouse the terminal sends, while the app runs. */
+    setMouse,
     /** Puts the terminal back and stops the process until it's continued. */
     suspend,
     restore,

@@ -91,6 +91,34 @@ test("a test app with mouse motion off still clicks and scrolls", () => {
   assert.deepEqual(offsets, [3])
 })
 
+test("a view can turn the mouse off for its parts", () => {
+  let capture = true
+  const picked: string[] = []
+  const app = createTestApp({
+    mouse: true,
+    columns: 20,
+    rows: 3,
+    view: (frame) => {
+      frame.mouse = capture
+      Listbox.Root(
+        frame,
+        { id: "fruit", items: fruits, onValueChange: (value) => picked.push(value) },
+        (root) => Listbox.Content(root, frame.rect),
+      )
+    },
+  })
+  const banana = app.find("banana")
+  assert.ok(banana)
+  app.click(banana.x, banana.y)
+  assert.deepEqual(picked, ["banana"])
+  capture = false
+  app.frame.redraw()
+  const apple = app.find("apple")
+  assert.ok(apple)
+  app.click(apple.x, apple.y)
+  assert.deepEqual(picked, ["banana"], "the parts take no clicks while capture is off")
+})
+
 test("press sends Space as a terminal does, with its modifiers", () => {
   const pressed: Key[] = []
   const app = createTestApp({

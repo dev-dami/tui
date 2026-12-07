@@ -141,6 +141,29 @@ An app with `mouse: true` takes the mouse on the alternate screen. A click focus
 
 `mouse: { motion: false }` asks for clicks and the wheel only: pointer moves and drags don't arrive. It doesn't hand the mouse back to the terminal. While any mouse reporting is on, xterm, Ghostty, kitty, and WezTerm select text while you hold Shift, and iTerm2 while you hold Option; some terminals let you change that key. `mouse: true` also reports moves, for hover and drag handling.
 
+An app can change capture while it runs. `frame.mouse` says whether the app wants the mouse in the frame being drawn, and starts from the `mouse` option. Set it to `false` while a log or text view should own the selection, then `true` when a list needs clicks and the wheel; the terminal's modes change after that frame.
+
+```ts
+import { runApp, text } from "tui"
+
+let capture = true
+
+runApp({
+  mouse: true,
+  view: (frame) => {
+    frame.mouse = capture
+    text(frame, 0, 0, capture ? "The app has the mouse. Press m." : "Select text freely. Press m.")
+  },
+  keys: (key) => {
+    if (key.name === "char" && key.text === "m") {
+      capture = !capture
+      return true
+    }
+    return false
+  },
+})
+```
+
 ```ts
 import { createTestApp, Listbox } from "tui"
 
