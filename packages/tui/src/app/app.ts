@@ -37,7 +37,7 @@ import { takeControlledChange } from "../primitive/primitive.ts"
 import { createFrame, type Focusable, type Frame } from "./frame.ts"
 import { defaultGlyphs, type Glyphs, mergeGlyphs } from "./glyphs.ts"
 import { defaultSpacing, mergeSpacing, type Spacing } from "./spacing.ts"
-import { defaultTheme, type Theme } from "./theme.ts"
+import { backgroundFrom, defaultTheme, surfaceFor, type Theme } from "./theme.ts"
 
 /**
  * What lets AI agents use an app: `agentServer` from `tui/agent` makes one.
@@ -113,6 +113,12 @@ interface AppOptions {
    * precedence.
    */
   wheelRows?: number
+  /**
+   * Whether fields, buttons and resting rows are drawn on a surface, a tint of the terminal's
+   * background, once the terminal says what that is. They are unless this is false. A theme
+   * that sets `surface` itself is left alone either way.
+   */
+  surfaces?: boolean
   /**
    * Turns wheel reports into the arrow keys for every part, as earlier versions did: over a
    * `Listbox` it moves the highlight. Parts can also opt in with their own `wheelAsArrows`.
@@ -703,6 +709,21 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     options.mouse === true || (typeof options.mouse === "object" && options.mouse !== null)
   frame.wheelRows = positive(options.wheelRows, 3)
 
+  // A surface is a color of its own, so it needs a terminal that shows every color.
+  const surfaces =
+    options.surfaces !== false && (options.colors ?? colorDepthOf(process.env)) === "truecolor"
+  /** Takes the terminal's background, and the tint an `"auto"` surface is drawn in from it. */
+  function setBackground(background: string | null) {
+    if (background === null || background === frame.background) {
+      return
+    }
+    frame.background = background
+    if (surfaces) {
+      frame.tint = surfaceFor(background)
+    }
+    frame.redraw()
+  }
+
   /** A mouse key: to the part under it, from the top, then the app's keys. */
   function point(item: Key, mouse: Mouse) {
     frame.pointer.x = mouse.x
@@ -775,6 +796,10 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
   }
 
   function route(item: Key) {
+    if (item.name === "reply") {
+      // The terminal's background: kept, and passed on for an app that asked for its own use.
+      setBackground(backgroundFrom(item.text))
+    }
     if (track(item)) {
       return UNHANDLED
     }
@@ -877,6 +902,8 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
   return {
     frame,
     styles,
+    surfaces,
+    setBackground,
     draw,
     key,
     keys,
@@ -1195,6 +1222,11 @@ function runApp(options: AppOptions) {
     },
   })
   paint()
+  // The answer comes as a key, whenever it comes: nothing waits for it. The Linux console
+  // shows the question instead of answering it.
+  if (loop.surfaces && process.env.TERM !== "linux") {
+    terminal.askBackground()
+  }
   if (interval) {
     due = clock()
     tick()
@@ -1251,6 +1283,8 @@ function createTestApp(
     rows?: number
     /** Draws images as a terminal with the kitty graphics protocol would get them. */
     graphics?: boolean
+    /** The terminal's background as `#rrggbb`, as a terminal that says what it is would. */
+    background?: string
     /** How long a partial escape sequence is held: `escapeDelay` and `sequenceDelay` in ms. */
     keyDelays?: KeyReaderOptions
     /** One cell's size in device pixels, as the terminal would report it. */
@@ -1292,6 +1326,7 @@ function createTestApp(
     copied.push(value)
   }
   loop.frame.graphics = options.graphics ?? false
+  loop.setBackground(options.background ?? null)
   loop.draw()
 
   function settle() {

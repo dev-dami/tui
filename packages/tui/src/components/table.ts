@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { instanceStyle, mergeStyles } from "../app/theme.ts"
+import { instanceStyle, mergeStyles, resting } from "../app/theme.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
 import { createSelection, type SelectionMode } from "../behaviors/selection.ts"
 import {
@@ -379,9 +379,12 @@ function createTable() {
           if (item.props.disabled === true) {
             return mergeStyles(selected, theme.disabled)
           }
-          return item.api.current() === item.value && item.focusWithin
+          if (item.api.current() !== item.value) {
+            return selected
+          }
+          return item.focusWithin
             ? mergeStyles(selected, theme.highlight)
-            : selected
+            : resting(theme, item.frame.tint, selected, item.props.style)
         },
         press: (item, key) => {
           if (item.props.disabled !== true) {

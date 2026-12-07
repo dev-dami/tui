@@ -1,7 +1,7 @@
 import type { Rect } from "../cells/cells.ts"
 import type { StyleInput } from "../cells/style.ts"
-import type { FocusDetails, Frame } from "../app/frame.ts"
-import { instanceStyle, mergeThemes, type Theme } from "../app/theme.ts"
+import { type FocusDetails, type Frame, paint } from "../app/frame.ts"
+import { instanceStyle, mergeStyles, mergeThemes, surfaceOf, type Theme } from "../app/theme.ts"
 import type { Key } from "../terminal/keys.ts"
 import { type Glyphs, mergeGlyphs } from "../app/glyphs.ts"
 import { mergeSpacing, type Spacing } from "../app/spacing.ts"
@@ -217,6 +217,11 @@ interface Part<State, Api, Props> {
   spacing: Spacing
   /** The style its part gives it now, with the root's `style` over it, as an id for `text`. */
   style: number
+  /**
+   * Whether it's drawn on the theme's `surface`: a raised component, in an app that has one,
+   * with no background of its own.
+   */
+  raised: boolean
   /** Whether it has the focus. */
   focused: boolean
   /** Whether a part of the same component has it: an item of the list that has the focus. */
@@ -255,6 +260,8 @@ interface PartOptions<State, Api, Props> {
   wheel?: (key: Key, part: Part<State, Api, Props>) => boolean
   /** While it's drawn, only parts inside it take keys: a dialog. */
   trap?: boolean
+  /** Whether a raised component fills this part's rect with the surface before it draws. */
+  fill?: boolean
   /** What it draws around its body, first: a border. Returns the rect left inside it. */
   decorate?: (part: Part<State, Api, Props>) => Rect
   /** What it draws when it's given no body. */
@@ -369,6 +376,11 @@ interface Instance<State, Api, Props> {
  */
 function definePrimitive<State, Api, Props extends RootProps, Parts>(definition: {
   name: string
+  /**
+   * Whether it's drawn on the theme's `surface` when there is one: a field or a button. The
+   * surface is then its `style`'s background, unless the instance gives one.
+   */
+  raised?: boolean
   state: (context: PrimitiveContext<Props>) => State
   api: (context: PrimitiveContext<Props>, state: State) => Api
   /** Keys for the whole component, after its focused part's. */
@@ -440,13 +452,22 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
     core.last = core.drawn
     core.drawn = []
     core.presses.clear()
+    const theme = mergeThemes(frame.theme, props.theme)
+    const surface = surfaceOf(theme, frame.tint)
+    const raised = definition.raised === true && surface !== null && props.style?.bg === undefined
+    if (raised && surface !== null) {
+      // The parts draw with the surface under the app's own style, so its foreground and text
+      // attributes reach them too.
+      props = { ...props, style: mergeStyles(surface, props.style ?? NO_STYLE) }
+    }
     const root: Part<State, Api, Props> = {
       frame,
       rect: frame.rect,
       state: instance.state,
       api: instance.api,
       props,
-      theme: mergeThemes(frame.theme, props.theme),
+      theme,
+      raised,
       glyphs: mergeGlyphs(frame.glyphs, props.glyphs),
       spacing: mergeSpacing(frame.spacing, props.spacing),
       style: props.style ? frame.styles.style(props.style) : 0,
@@ -483,6 +504,7 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
         api: parent.api,
         props: parent.props,
         theme: parent.theme,
+        raised: parent.raised,
         glyphs: parent.glyphs,
         spacing: parent.spacing,
         style: 0,
@@ -569,6 +591,9 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
       }
       if (focusable) {
         frame.owner = focusId
+      }
+      if (options.fill && current.raised) {
+        paint(frame, rect, parent.props.style ?? NO_STYLE)
       }
       const blockedBefore = frame.blocked
       frame.blocked = blocked

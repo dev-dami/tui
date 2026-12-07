@@ -419,7 +419,7 @@ runApp({ view })
 
 ## Theme
 
-Components, prompts, and Markdown take their styles from a `Theme`. Its roles are `primary`, `success`, `destructive`, `muted`, `highlight`, `selected`, `code`, `link`, `heading`, `border`, and `match`, and the state roles `disabled`, `hover`, `active`, `warning`, `info`, `selection`, and `focusBorder`. Each role is a style, so it can be a color, bold, or both. `defaultTheme` fills `highlight` with palette color 6 and draws its text in the terminal's background, dims `disabled`, underlines `hover`, draws `active`, the open tab, in color 6 and underlined, colors `warning` and `info` from the palette, fills `selection` with palette color 8, and draws `focusBorder` in cyan. It uses the terminal's palette and follows its light or dark theme. Spread it to change a role:
+Components, prompts, and Markdown take their styles from a `Theme`. Its roles are `primary`, `success`, `destructive`, `muted`, `highlight`, `selected`, `code`, `link`, `heading`, `border`, and `match`, and the state roles `disabled`, `hover`, `active`, `warning`, `info`, `selection`, and `focusBorder`, with `surface` for [surfaces](#surfaces). Each role is a style, so it can be a color, bold, or both. `defaultTheme` fills `highlight` with palette color 6 and draws its text in the terminal's background, dims `disabled`, underlines `hover`, draws `active`, the open tab, in color 6 and underlined, colors `warning` and `info` from the palette, fills `selection` with palette color 8, and draws `focusBorder` in cyan. It uses the terminal's palette and follows its light or dark theme. Spread it to change a role:
 
 ```ts
 import { defaultTheme, runApp, text } from "tui"
@@ -513,6 +513,41 @@ runApp({
   ...classic,
   view: (frame) => {
     Listbox.Root(frame, { id: "files", items: files }, (root) => Listbox.Content(root, frame.rect))
+  },
+})
+```
+
+## Surfaces
+
+A field, a text area, a select, a button and a dialog are drawn on a surface, and so is the row a list, table or tree will come back to while the focus is somewhere else. The surface is a tint of the terminal's own background: a step lighter on a dark one, a step darker on a light one, so it reads on dark, light and Solarized-style themes without the app choosing a color. On a surface a button drops its brackets; the fill says it is a button.
+
+An app asks the terminal for its background once, after its first frame, and never waits for the answer. When the answer comes the app draws again with its surfaces, and `frame.background` holds the color as `#rrggbb`. A terminal that doesn't answer, one with fewer than every color, and output that isn't a terminal keep the look without surfaces, as does the classic look.
+
+The app stays in control:
+
+- `surfaces: false` in the app's options turns them off, and the terminal isn't asked.
+- A theme's `surface` role is `"auto"` in `defaultTheme`, which is the tint. A style with a `bg` of the app's own is used as it is, on any terminal, and a theme with no `surface` has none. A component's `theme` prop sets it for one instance.
+- A component whose `style` sets a `bg` keeps that and is not raised.
+
+An app that paints a background of its own behind its components should do one of the first two, so its fields sit on a color chosen for that background. `surfaceFor("#0d1117")` is the same tint for a background the app names. To draw something of its own on the surface, an app reads `surfaceOf(frame.theme, frame.tint)`, which is null when there is none; `frame.tint` is the tint itself.
+
+```ts
+import { Button, defaultTheme, Input, runApp, text } from "tui"
+
+runApp({
+  // A surface of the app's own, on any terminal: nothing is asked of the terminal's answer.
+  theme: { ...defaultTheme, surface: { bg: "#2a2f3a" } },
+  view: (frame) => {
+    Input.Root(frame, { id: "city", placeholder: "City" }, (root) =>
+      Input.Field(root, { x: 2, y: 1, columns: 24, rows: 1 }),
+    )
+    // This button keeps a fill of its own.
+    Button.Root(frame, { id: "search", label: "Search", style: { bg: 4 } }, (root) =>
+      Button.Content(root, { x: 2, y: 3, columns: 10, rows: 1 }),
+    )
+    if (frame.background !== null) {
+      text(frame, 2, 5, `The terminal's background is ${frame.background}`)
+    }
   },
 })
 ```

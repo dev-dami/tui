@@ -111,6 +111,7 @@ function indexAt(value: string, row: Row, column: number) {
 function createTextarea() {
   return definePrimitive({
     name: "textarea",
+    raised: true,
     state: (context: PrimitiveContext<TextareaProps>) => {
       const initial = context.props().value ?? context.props().defaultValue ?? ""
       return {
@@ -284,6 +285,7 @@ function createTextarea() {
     }),
     slots: (slot, Root) => {
       const Field = slot("field", {
+        fill: true,
         focusable: true,
         keys: (key, field) => field.api.edit(key),
         mouse: (key, field) => {

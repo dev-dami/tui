@@ -73,6 +73,17 @@ interface Frame {
   styles: Styles
   /** What components draw with: the app's `theme`. */
   theme: Theme
+  /**
+   * The terminal's background as `#rrggbb`, once it has said what it is; null until then, and in
+   * a terminal that doesn't say.
+   */
+  background: string | null
+  /**
+   * The tint of the terminal's background that a theme's `"auto"` surface is drawn in; null
+   * until the background is known, with fewer than every color, and when the app turns
+   * `surfaces` off.
+   */
+  tint: StyleInput | null
   /** The glyphs components draw with: the app's, or `defaultGlyphs`. */
   glyphs: Glyphs
   /** The spacing components draw with: the app's, or `defaultSpacing`. */
@@ -192,6 +203,8 @@ function createFrame(
     cells,
     styles,
     theme,
+    background: null,
+    tint: null,
     glyphs,
     spacing,
     rect: { x: 0, y: 0, columns: cells.columns, rows: cells.rows },

@@ -25,6 +25,7 @@ interface DialogProps extends RootProps {
 function createDialog() {
   return definePrimitive({
     name: "dialog",
+    raised: true,
     state: (context: PrimitiveContext<DialogProps>) => ({
       open: controllable(
         context,

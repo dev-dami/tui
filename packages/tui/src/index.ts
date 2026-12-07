@@ -105,7 +105,15 @@ export {
   text,
 } from "./app/frame.ts"
 export { type AppAgent, type AppOptions, createTestApp, runApp, type TestCell } from "./app/app.ts"
-export { classicTheme, defaultTheme, mergeStyles, mergeThemes, type Theme } from "./app/theme.ts"
+export {
+  classicTheme,
+  defaultTheme,
+  mergeStyles,
+  mergeThemes,
+  surfaceFor,
+  surfaceOf,
+  type Theme,
+} from "./app/theme.ts"
 export {
   asciiGlyphs,
   classicGlyphs,

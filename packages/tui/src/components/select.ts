@@ -84,6 +84,7 @@ function currentOf(state: SelectState, props: SelectProps) {
 function createSelect() {
   return definePrimitive({
     name: "select",
+    raised: true,
     state: (context: PrimitiveContext<SelectProps>) => ({
       value: controllable(
         context,
@@ -260,7 +261,9 @@ function createSelect() {
         draw: (item) => {
           const { selected } = item.glyphs
           const mark = item.api.value() === item.value ? selected : " ".repeat(widthOf(selected))
-          const line = truncate(mark + " ".repeat(item.spacing.gap) + item.label, item.rect.columns)
+          const { columns } = item.rect
+          const row = truncate(mark + " ".repeat(item.spacing.gap) + item.label, columns)
+          const line = item.raised ? row.padEnd(row.length + columns - widthOf(row)) : row
           text(item.frame, item.rect.x, item.rect.y, line, item.style, item.rect)
         },
       })
@@ -298,7 +301,9 @@ function createSelect() {
         const arrow = open ? part.glyphs.selectOpen : part.glyphs.selectClosed
         const gap = " ".repeat(part.spacing.gap)
         const room = Math.max(0, columns - part.spacing.gap - widthOf(arrow))
-        const line = truncate(label + shown, room) + gap + arrow
+        const field = truncate(label + shown, room) + gap + arrow
+        // On a surface, the field is as wide as its rect.
+        const line = part.raised ? field.padEnd(field.length + columns - widthOf(field)) : field
         const base = disabled
           ? theme.disabled
           : part.focused
