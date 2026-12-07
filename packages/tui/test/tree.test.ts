@@ -300,3 +300,73 @@ test("an agent selects and expands nodes by value", () => {
   )
   assert.deepEqual(tree?.actions, ["select", "highlight", "expand", "collapse", "toggle"])
 })
+
+test("folding a branch over the highlighted row leaves the highlight on the branch", () => {
+  const highlights: string[] = []
+  let at = ""
+  const app = createTestApp({
+    mouse: true,
+    columns: 20,
+    rows: 8,
+    view: (frame) =>
+      Tree.Root(
+        frame,
+        {
+          items,
+          defaultExpanded: ["a", "a2", "b"],
+          defaultHighlighted: "b1",
+          autoFocus: true,
+          onHighlight: (value, details) => highlights.push(`${value} ${details.reason}`),
+        },
+        (root) => {
+          at = root.api.current()
+          Tree.Content(root, frame.rect)
+        },
+      ),
+  })
+  assert.equal(at, "b1")
+  // A click on Beta's marker folds it over its highlighted child.
+  const beta = app.find("Beta")
+  app.click(0, beta?.y ?? 0)
+  assert.equal(at, "b")
+  assert.deepEqual(highlights, ["b item-press"])
+  // The keys go on from the branch, not from the top of the tree.
+  app.press("up")
+  assert.equal(at, "a2x")
+
+  // Folding an outer branch moves the highlight up to it, past the folded ones between.
+  app.click(0, 0)
+  assert.equal(at, "a")
+  assert.deepEqual(highlights.slice(-1), ["a item-press"])
+  // A branch folded elsewhere leaves the highlight alone.
+  app.press("down")
+  assert.equal(at, "b")
+  app.click(0, 0)
+  app.click(0, 0)
+  assert.equal(at, "b")
+})
+
+test("a controlled tree folded by its owner highlights the branch its row is inside", () => {
+  let expanded: readonly string[] = ["a", "a2"]
+  let at = ""
+  const app = createTestApp({
+    columns: 20,
+    rows: 8,
+    view: (frame) =>
+      Tree.Root(frame, { items, expanded, highlighted: "a2x" }, (root) => {
+        at = root.api.current()
+        Tree.Content(root, frame.rect)
+      }),
+  })
+  assert.equal(at, "a2x")
+  expanded = ["a"]
+  app.frame.redraw()
+  app.settle()
+  assert.equal(at, "a2")
+  expanded = []
+  app.frame.redraw()
+  app.settle()
+  assert.equal(at, "a")
+  // A value the tree doesn't have still falls back to the first row.
+  assert.equal(flattenTree(items, expanded)[0]?.value, "a")
+})

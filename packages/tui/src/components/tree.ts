@@ -167,6 +167,8 @@ function createTree() {
       let cachedRows: readonly TreeRow[] = []
       let cachedValues: readonly string[] = []
       let cachedByValue = new Map<string, TreeRow>()
+      let cachedParentGeneration = -1
+      let cachedParents = new Map<string, string>()
       function items() {
         return context.props().items ?? NO_ITEMS
       }
@@ -222,10 +224,59 @@ function createTree() {
         }
         return undefined
       }
-      /** The highlighted row, or the first when none is. */
+      /**
+       * Each node's parent, from a walk of the whole tree. Built once for the frame that needs
+       * it, so a redraw stays linear in the tree rather than in the rows times the tree.
+       */
+      function parents() {
+        const generation = context.generation()
+        if (generation !== cachedParentGeneration) {
+          cachedParentGeneration = generation
+          const map = new Map<string, string>()
+          const pending = [...items()]
+          const seen = new Set<TreeItem>()
+          while (pending.length) {
+            const item = pending.pop()
+            if (!item || seen.has(item)) {
+              continue
+            }
+            seen.add(item)
+            for (const child of item.children ?? NO_ITEMS) {
+              if (!map.has(child.value)) {
+                map.set(child.value, item.value)
+              }
+              pending.push(child)
+            }
+          }
+          cachedParents = map
+        }
+        return cachedParents
+      }
+      /** The nearest node above `value` that is a visible row, or `""` when there is none. */
+      function visibleAbove(value: string) {
+        const up = parents()
+        let above = up.get(value)
+        for (let steps = 0; above !== undefined && steps < up.size; steps++) {
+          if (row(above)) {
+            return above
+          }
+          above = up.get(above)
+        }
+        return ""
+      }
+      /**
+       * The highlighted row. When it's inside a folded branch, the branch's row; when it isn't
+       * in the tree, the first row.
+       */
       function current() {
         const chosen = state.highlighted.get()
-        return row(chosen) ? chosen : (values()[0] ?? "")
+        if (chosen === "") {
+          return values()[0] ?? ""
+        }
+        if (row(chosen)) {
+          return chosen
+        }
+        return visibleAbove(chosen) || (values()[0] ?? "")
       }
       function labelOf(value: string) {
         return row(value)?.label ?? value
@@ -239,7 +290,13 @@ function createTree() {
           return false
         }
         const next = nextOpen ? [...was, value] : was.filter((candidate) => candidate !== value)
-        return state.expanded.set(next, reason, key)
+        const changed = state.expanded.set(next, reason, key)
+        // Folding a branch over the highlighted row leaves the highlight on the branch.
+        const at = state.highlighted.get()
+        if (!nextOpen && at !== "" && !row(at) && current() !== at) {
+          state.highlighted.set(current(), reason, key)
+        }
+        return changed
       }
       function moveTo(value: string, reason: string, key: Key | null) {
         const changed = state.highlighted.set(value, reason, key)
