@@ -66,14 +66,15 @@ function createButton() {
       const off = slot("content", { draw: (part) => drawButton(part) })
       type ButtonPart = Parameters<typeof live>[0]
       function drawButton(part: ButtonPart) {
-        const theme = part.frame.theme
+        const theme = part.theme
         const label = truncate(part.props.label ?? "", Math.max(0, part.rect.columns - 4))
-        const style =
+        const base =
           part.props.disabled === true
             ? theme.muted
             : part.focused
               ? mergeStyles(theme.primary, theme.highlight)
               : theme.primary
+        const style = part.props.style ? mergeStyles(base, part.props.style) : base
         text(part.frame, part.rect.x, part.rect.y, `[ ${label} ]`, style, part.rect)
       }
       return { Root, Content: skippable(live, off) }

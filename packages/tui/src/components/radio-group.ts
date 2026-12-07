@@ -214,7 +214,7 @@ function createRadioGroup() {
         const { x, y, columns, rows } = part.rect
         const offset = scrollIntoView(part.state.offset, index, rows, items.length)
         part.state.offset = offset
-        const theme = part.frame.theme
+        const theme = part.theme
         for (let row = 0; row < rows && offset + row < items.length; row++) {
           const item = items[offset + row]
           if (!item) {
@@ -223,18 +223,20 @@ function createRadioGroup() {
           const selected = item.value === chosen
           const current = item.value === at
           const selectedStyle = selected ? theme.selected : NONE
-          const style =
+          const base =
             part.props.disabled === true
               ? theme.muted
               : current && part.focused
                 ? mergeStyles(selectedStyle, theme.highlight)
                 : selectedStyle
+          const style = part.props.style ? mergeStyles(base, part.props.style) : base
+          const markBase = part.props.disabled === true || !selected ? theme.muted : theme.primary
           const mark = text(
             part.frame,
             x,
             y + row,
             selected ? "◉ " : "○ ",
-            part.props.disabled === true || !selected ? theme.muted : theme.primary,
+            part.props.style ? mergeStyles(markBase, part.props.style) : markBase,
             part.rect,
           )
           const label = truncate(item.label || item.value, Math.max(0, x + columns - mark))

@@ -94,15 +94,16 @@ function createSwitch() {
         return part.state.checked.set(!part.state.checked.get(), reason, key)
       }
       function drawSwitch(part: SwitchPart) {
-        const theme = part.frame.theme
+        const theme = part.theme
         const on = part.state.checked.get()
-        const base = on ? theme.primary : theme.muted
-        const style =
+        const role = on ? theme.primary : theme.muted
+        const base =
           part.props.disabled === true
             ? theme.muted
             : part.focused
-              ? mergeStyles(base, theme.highlight)
-              : base
+              ? mergeStyles(role, theme.highlight)
+              : role
+        const style = part.props.style ? mergeStyles(base, part.props.style) : base
         const mark = on ? "[●]" : "[ ]"
         const label = part.props.label ? ` ${part.props.label}` : ""
         text(

@@ -390,7 +390,8 @@ function createTable() {
           return true
         },
         draw: (content) => {
-          const theme = content.frame.theme
+          const theme = content.theme
+          const instance = content.props.style ?? NONE
           const columns = content.api.columns()
           const rows = content.api.rows()
           const { x, y, columns: room, rows: height } = content.rect
@@ -406,7 +407,7 @@ function createTable() {
             x,
             y,
             line(columns.map((column) => column.label)),
-            mergeStyles(theme.heading, theme.muted),
+            mergeStyles(mergeStyles(theme.heading, theme.muted), instance),
             content.rect,
           )
           const at = content.api.current()
@@ -441,11 +442,12 @@ function createTable() {
               continue
             }
             const base = content.api.isSelected(item.value) ? theme.selected : NONE
-            const style = disabled
+            const role = disabled
               ? mergeStyles(base, theme.muted)
               : item.value === at && content.focused
                 ? mergeStyles(base, theme.highlight)
                 : base
+            const style = mergeStyles(role, instance)
             const drawn = line(item.cells)
             const padding = " ".repeat(Math.max(0, room - widthOf(drawn)))
             text(content.frame, x, y + 1 + row, drawn + padding, style, content.rect)

@@ -267,7 +267,7 @@ function createSelect() {
       const off = slot("content", { draw: (part) => drawSelect(part) })
       type SelectPart = Parameters<typeof live>[0]
       function drawSelect(part: SelectPart) {
-        const theme = part.frame.theme
+        const theme = part.theme
         const disabled = part.props.disabled === true
         const items = itemsOf(part.props)
         const chosen = isValid(items, part.state.value.get()) ? part.state.value.get() : ""
@@ -277,13 +277,14 @@ function createSelect() {
         const columns = Math.max(0, part.rect.columns)
         const room = Math.max(0, columns - 2)
         const line = `${truncate(label + shown, room)} ${open ? "▾" : "▸"}`
-        const style = disabled
+        const base = disabled
           ? theme.muted
           : part.focused
             ? mergeStyles(chosen ? theme.selected : NONE, theme.highlight)
             : chosen
               ? theme.selected
               : NONE
+        const style = part.props.style ? mergeStyles(base, part.props.style) : base
         text(part.frame, part.rect.x, part.rect.y, line, style, part.rect)
         if (!open) {
           return
@@ -304,8 +305,11 @@ function createSelect() {
           const selected = item.value === chosen
           const current = item.value === at
           const selectedStyle = selected ? theme.selected : NONE
-          const itemStyle =
+          const highlighted =
             current && part.focused ? mergeStyles(selectedStyle, theme.highlight) : selectedStyle
+          const itemStyle = part.props.style
+            ? mergeStyles(highlighted, part.props.style)
+            : highlighted
           const rowLine = truncate(`${selected ? "● " : "  "}${item.label || item.value}`, columns)
           text(part.frame, part.rect.x, part.rect.y + 1 + row, rowLine, itemStyle, part.rect)
         }

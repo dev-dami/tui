@@ -4,7 +4,7 @@ description: Props, parts, and state for the built-in components, plus the primi
 type: reference
 ---
 
-Every component takes the root props `id` (tells two instances apart and keeps their state), `label` (what it is called for agents), and `agent` (`"secret"` shows its values as `"[redacted]"` to agents; `"hidden"` leaves it out).
+Every component takes the root props `id` (tells two instances apart and keeps their state), `label` (what it is called for agents), `agent` (`"secret"` shows its values as `"[redacted]"` to agents; `"hidden"` leaves it out), `theme` (roles to draw this instance with, each keeping the app theme's settings it does not set), and `style` (a style for its content, drawn over the role styles).
 
 The focus props are `autoFocus` (takes the focus when nothing else does), `tabIndex` (its place in Tab order, lowest first; parts of components without one follow in draw order), `disabled` (takes no keys and is skipped by Tab and `focus`), `onFocus(details)`, and `onBlur(details)`.
 

@@ -198,22 +198,26 @@ function createSlider() {
         }
       }
       function drawSlider(part: SliderPart) {
-        const theme = part.frame.theme
+        const theme = part.theme
+        const styleOf = (role: StyleInput) =>
+          part.props.style ? mergeStyles(role, part.props.style) : role
         const disabled = part.props.disabled === true
         const { min, max } = bounds(part.props)
         const value = clamp(part.state.value.get(), min, max)
         const { label, valueText, start, width } = layout(part)
         const { x, y } = part.rect
-        text(part.frame, x, y, label, theme.muted, part.rect)
+        text(part.frame, x, y, label, styleOf(theme.muted), part.rect)
         if (width > 0) {
           const fraction = max > min ? (value - min) / (max - min) : 0
           const knob = Math.min(width - 1, Math.max(0, Math.round(fraction * (width - 1))))
-          const filledStyle = disabled ? theme.muted : theme.primary
-          const knobStyle = disabled
-            ? theme.muted
-            : part.focused
-              ? mergeStyles(theme.primary, theme.highlight)
-              : theme.primary
+          const filledStyle = styleOf(disabled ? theme.muted : theme.primary)
+          const knobStyle = styleOf(
+            disabled
+              ? theme.muted
+              : part.focused
+                ? mergeStyles(theme.primary, theme.highlight)
+                : theme.primary,
+          )
           let at = start
           if (knob > 0) {
             at = text(part.frame, at, y, FILLED.repeat(knob), filledStyle, part.rect)
@@ -224,15 +228,13 @@ function createSlider() {
             at,
             y,
             EMPTY.repeat(Math.max(0, width - knob - 1)),
-            theme.muted,
+            styleOf(theme.muted),
             part.rect,
           )
         }
-        const valueStyle = disabled
-          ? theme.muted
-          : part.focused
-            ? mergeStyles(NONE, theme.highlight)
-            : NONE
+        const valueStyle = styleOf(
+          disabled ? theme.muted : part.focused ? mergeStyles(NONE, theme.highlight) : NONE,
+        )
         text(
           part.frame,
           x + part.rect.columns - widthOf(valueText),
