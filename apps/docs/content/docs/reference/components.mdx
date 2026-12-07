@@ -14,19 +14,22 @@ A part is drawn as `Part(parent, rect, body?, item?)`. A part's body draws insid
 
 Picks one item from a list.
 
-| Prop                                | Description                                                                                       |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `items`                             | `{ value, label }[]`, drawn by `Content` when it is given no body.                                |
-| `value`, `defaultValue`             | The chosen item's value.                                                                          |
-| `onValueChange(value, details)`     | Reasons: `item-press` or `imperative`.                                                            |
-| `highlighted`, `defaultHighlighted` | The item the keys are on.                                                                         |
-| `onHighlight(value, details)`       | Reasons: `list-navigation`, `item-press`, or `imperative`.                                        |
-| `loop`                              | Whether moving past either end goes around. True unless set.                                      |
-| `activation`                        | `"automatic"` picks as the keys move; `"manual"` waits for Enter or Space. `"manual"` unless set. |
-| `wheelAsArrows`                     | Moves the highlight on the wheel instead of scrolling the view. False unless set.                 |
-| `anchor`                            | `"top"` keeps the first row; `"end"` keeps the distance from the last row. `"top"` unless set.    |
+| Prop                                      | Description                                                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `items`                                   | `{ value, label }[]`, drawn by `Content` when it is given no body.                                  |
+| `value`, `defaultValue`                   | The chosen item's value.                                                                            |
+| `onValueChange(value, details)`           | Reasons: `item-press` or `imperative`.                                                              |
+| `selectionMode`                           | `"single"` (the default) picks one item; `"multiple"` picks several.                                |
+| `selectedValues`, `defaultSelectedValues` | The chosen items' values, in the items' order. In single mode, `selectedValues` may hold one value. |
+| `onSelectedValuesChange(values, details)` | Reasons: `item-press`, `list-navigation`, or `imperative`.                                          |
+| `highlighted`, `defaultHighlighted`       | The item the keys are on.                                                                           |
+| `onHighlight(value, details)`             | Reasons: `list-navigation`, `item-press`, or `imperative`.                                          |
+| `loop`                                    | Whether moving past either end goes around. True unless set.                                        |
+| `activation`                              | `"automatic"` picks as the keys move; `"manual"` waits for Enter or Space. `"manual"` unless set.   |
+| `wheelAsArrows`                           | Moves the highlight on the wheel instead of scrolling the view. False unless set.                   |
+| `anchor`                                  | `"top"` keeps the first row; `"end"` keeps the distance from the last row. `"top"` unless set.      |
 
-Parts: `Root`, `Content`, `Item`. `Content` takes the focus; Up and Down, Home and End, the page keys, Ctrl+P and Ctrl+N, and typeahead move the highlight; Enter or Space picks. The wheel scrolls the view and leaves the highlight where it is, unless `wheelAsArrows` is set.
+Parts: `Root`, `Content`, `Item`. `Content` takes the focus; Up and Down, Home and End, the page keys, Ctrl+P and Ctrl+N, and typeahead move the highlight; Enter or Space picks. With `selectionMode: "multiple"`, Space or Ctrl+Space toggles the highlighted item, Shift with the navigation keys extends the selection, and a click selects one item, Ctrl+click toggles it, and Shift+click extends from the anchor. The wheel scrolls the view and leaves the highlight where it is, unless `wheelAsArrows` is set.
 
 ## CheckboxGroup
 
@@ -133,19 +136,22 @@ Parts: `Root`, `Content`. Enter or Space, or Down, opens the list. While it is o
 
 Rows and columns, with the highlighted row picked.
 
-| Prop                                | Description                                                                       |
-| ----------------------------------- | --------------------------------------------------------------------------------- |
-| `columns`                           | `{ label, width?, align? }[]`, where `align` is `"left"` or `"right"`.            |
-| `rows`                              | `{ value, cells }[]`, a cell for each column.                                     |
-| `value`, `defaultValue`             | The chosen row's value.                                                           |
-| `onValueChange(value, details)`     | Reasons: `item-press` or `imperative`.                                            |
-| `highlighted`, `defaultHighlighted` | The row the keys are on.                                                          |
-| `onHighlight(value, details)`       | Reasons: `list-navigation` or `imperative`.                                       |
-| `loop`                              | Whether moving past either end goes around. True unless set.                      |
-| `wheelAsArrows`                     | Moves the highlight on the wheel instead of scrolling the rows. False unless set. |
-| `anchor`                            | `"top"` keeps the first row; `"end"` keeps the distance from the last row.        |
+| Prop                                      | Description                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `columns`                                 | `{ label, width?, align? }[]`, where `align` is `"left"` or `"right"`.                            |
+| `rows`                                    | `{ value, cells }[]`, a cell for each column.                                                     |
+| `value`, `defaultValue`                   | The chosen row's value.                                                                           |
+| `onValueChange(value, details)`           | Reasons: `item-press` or `imperative`.                                                            |
+| `selectionMode`                           | `"single"` (the default) picks one row; `"multiple"` picks several.                               |
+| `selectedValues`, `defaultSelectedValues` | The chosen rows' values, in the rows' order. In single mode, `selectedValues` may hold one value. |
+| `onSelectedValuesChange(values, details)` | Reasons: `item-press`, `list-navigation`, or `imperative`.                                        |
+| `highlighted`, `defaultHighlighted`       | The row the keys are on.                                                                          |
+| `onHighlight(value, details)`             | Reasons: `list-navigation` or `imperative`.                                                       |
+| `loop`                                    | Whether moving past either end goes around. True unless set.                                      |
+| `wheelAsArrows`                           | Moves the highlight on the wheel instead of scrolling the rows. False unless set.                 |
+| `anchor`                                  | `"top"` keeps the first row; `"end"` keeps the distance from the last row.                        |
 
-Parts: `Root`, `Content`. `Content` draws the header row, then the rows and columns. The wheel scrolls the view without moving the highlight, unless `wheelAsArrows` is set.
+Parts: `Root`, `Content`. `Content` draws the header row, then the rows and columns. With `selectionMode: "multiple"`, Space or Ctrl+Space toggles the highlighted row, Shift with the navigation keys extends the selection, and a click selects one row, Ctrl+click toggles it, and Shift+click extends from the anchor. The wheel scrolls the view without moving the highlight, unless `wheelAsArrows` is set.
 
 ## Tree
 

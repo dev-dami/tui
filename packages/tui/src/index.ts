@@ -121,6 +121,11 @@ export {
 } from "./primitive/primitive.ts"
 export { createListNavigation, type ListNavigationOptions } from "./behaviors/list-navigation.ts"
 export {
+  createSelection,
+  type SelectionMode,
+  type SelectionOptions,
+} from "./behaviors/selection.ts"
+export {
   anchoredOffset,
   type ScrollAnchor,
   scrollByKey,

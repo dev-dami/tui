@@ -2,6 +2,7 @@ import { text } from "../app/frame.ts"
 import { mergeStyles } from "../app/theme.ts"
 import type { StyleInput } from "../cells/style.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
+import { createSelection, type SelectionMode } from "../behaviors/selection.ts"
 import {
   anchoredOffset,
   type ScrollAnchor,
@@ -51,6 +52,13 @@ interface ListboxProps extends RootProps {
    * `"manual"` waits for Enter or Space. `"manual"` unless set.
    */
   activation?: "automatic" | "manual"
+  /** Whether it picks one item or many. `"single"` unless set. */
+  selectionMode?: SelectionMode
+  /** The chosen items' values, in the items' order, controlled. Used when `selectionMode` is `"multiple"`. */
+  selectedValues?: readonly string[]
+  defaultSelectedValues?: readonly string[]
+  /** Reasons: `item-press`, `list-navigation` or `imperative`. */
+  onSelectedValuesChange?: (values: readonly string[], details: ChangeDetails) => void
   /** Turns the wheel into Up and Down for this list, moving the highlight. False unless set. */
   wheelAsArrows?: boolean
   /**
@@ -61,6 +69,7 @@ interface ListboxProps extends RootProps {
 }
 
 const NO_ITEMS: readonly ListboxItem[] = []
+const NO_VALUES: readonly string[] = []
 
 function createListbox() {
   return definePrimitive({
@@ -73,11 +82,21 @@ function createListbox() {
         context.props().defaultValue ?? "",
         (props, value, details) => props.onValueChange?.(value, details),
       ),
+      selectedValues: controllable(
+        context,
+        "selectedValues",
+        (props) => props.selectedValues,
+        context.props().defaultSelectedValues ?? NO_VALUES,
+        (props, values, details) => props.onSelectedValuesChange?.(values, details),
+      ),
       highlighted: controllable(
         context,
         "highlighted",
         (props) => props.highlighted,
-        context.props().defaultHighlighted ?? context.props().defaultValue ?? "",
+        context.props().defaultHighlighted ??
+          context.props().defaultValue ??
+          context.props().defaultSelectedValues?.[0] ??
+          "",
         (props, value, details) => props.onHighlight?.(value, details),
       ),
       /** The first row in view. */
@@ -106,14 +125,81 @@ function createListbox() {
         const item = items().find((candidate) => candidate.value === value)
         return item ? item.label || item.value : context.labelOf(value)
       }
+      function selectionMode() {
+        return context.props().selectionMode ?? "single"
+      }
+      /** The selected values: the `value` prop's or stored one, or every checked item in multiple mode. */
+      function selectedValues() {
+        const given = context.props().selectedValues
+        if (given !== undefined) {
+          return selectionMode() === "single" ? given.slice(given.length - 1) : given
+        }
+        if (selectionMode() === "multiple") {
+          return state.selectedValues.get()
+        }
+        const value = state.value.get()
+        return value ? [value] : NO_VALUES
+      }
+      function setSelectedValues(next: readonly string[], reason: string, key: Key | null) {
+        if (selectionMode() === "multiple") {
+          return state.selectedValues.set(next, reason, key)
+        }
+        const single = next.length ? next[next.length - 1] : ""
+        if (context.props().selectedValues !== undefined) {
+          return state.selectedValues.set(single ? [single] : NO_VALUES, reason, key)
+        }
+        return state.value.set(single, reason, key)
+      }
+      /** Whether an item is selected, without building the list. */
+      function isSelected(value: string) {
+        const given = context.props().selectedValues
+        if (given !== undefined) {
+          return selectionMode() === "single"
+            ? given[given.length - 1] === value
+            : given.includes(value)
+        }
+        if (selectionMode() === "multiple") {
+          return state.selectedValues.get().includes(value)
+        }
+        return state.value.get() === value
+      }
       /** The highlighted item, or the first when none is. */
       function current() {
         return state.highlighted.get() || values()[0] || ""
       }
+      const selection = createSelection({
+        mode: selectionMode,
+        values,
+        selected: selectedValues,
+        has: isSelected,
+        set: setSelectedValues,
+        current,
+      })
       function select(value: string, key: Key | null) {
         state.reveal = true
         state.highlighted.set(value, "item-press", key)
-        return state.value.set(value, key ? "item-press" : "imperative", key)
+        return selection.selectOnly(value, key)
+      }
+      function toggle(value: string, key: Key | null) {
+        state.reveal = true
+        state.highlighted.set(value, "item-press", key)
+        return selection.toggle(value, key)
+      }
+      /** Picks an item as a click or Enter does, with its modifiers. */
+      function pick(value: string, key: Key | null) {
+        if (context.props().disabled === true) {
+          return false
+        }
+        state.reveal = true
+        const extending = selectionMode() === "multiple" && key?.shift === true
+        if (!extending) {
+          state.highlighted.set(value, "item-press", key)
+        }
+        const changed = selection.pick(value, key)
+        if (extending) {
+          state.highlighted.set(value, "item-press", key)
+        }
+        return changed
       }
       /** Moves the highlight, and picks the item too when selection follows it. */
       function moveTo(value: string, key: Key) {
@@ -121,15 +207,21 @@ function createListbox() {
           return
         }
         state.reveal = true
-        if (automatic()) {
-          state.value.set(value, "list-navigation", key)
+        if (automatic() && selectionMode() === "single") {
+          setSelectedValues([value], "list-navigation", key)
         }
       }
       function navigate(key: Key) {
+        if (context.props().disabled === true) {
+          return false
+        }
         const all = values()
         const at = current()
         const moved = navigation.move(all, at, key)
         if (moved !== null) {
+          if (key.shift && selectionMode() === "multiple") {
+            selection.extendTo(moved, key)
+          }
           moveTo(moved, key)
           return true
         }
@@ -138,9 +230,16 @@ function createListbox() {
           moveTo(found, key)
           return true
         }
-        const picks = key.name === "enter" || (key.name === "char" && key.text === " " && !key.ctrl)
+        const space =
+          key.name === "char" &&
+          key.text === " " &&
+          !key.alt &&
+          (!key.ctrl || selectionMode() === "multiple")
+        const picks = key.name === "enter" || space
         if (picks && key.alone && at) {
-          if (!context.press(at, key)) {
+          if (selectionMode() === "multiple") {
+            toggle(at, key)
+          } else if (!context.press(at, key)) {
             select(at, key)
           }
           return true
@@ -152,29 +251,58 @@ function createListbox() {
         /** The values of its items: the `items` prop's, or the ones drawn last. */
         values,
         current,
+        selectionMode,
+        /** The selected values: `[value]` in single mode, `selectedValues` in multiple mode. */
+        selectedValues,
+        /** Whether an item is selected. */
+        isSelected,
         /** Moves the highlight to an item, and scrolls it into view. */
         highlight: (value: string) => {
           state.reveal = true
           return state.highlighted.set(value, "imperative", null)
         },
-        /** Picks an item. */
+        /** Picks an item, dropping the rest of the selection. */
         select,
+        /** Toggles an item in multiple mode; in single mode it picks or clears it. */
+        toggle,
+        /** Picks an item as a click or Enter does, with its modifiers. */
+        pick,
         /** What a key does in the list, as `Content` does with it. True when it did something. */
         navigate,
       }
     },
     agent: (root) => ({
-      state: { value: root.state.value.get(), highlighted: root.api.current() },
+      state: {
+        value: root.api.selectedValues()[0] ?? "",
+        highlighted: root.api.current(),
+        selectedValues: root.api.selectedValues(),
+        selectionMode: root.api.selectionMode(),
+        disabled: root.props.disabled === true,
+      },
       items:
         root.props.items ??
         root.core.last.map((value) => ({ value, label: root.core.labels.get(value) ?? value })),
       actions: {
         select: (args) => {
           const value = args[0] ?? ""
+          if (root.props.disabled === true) {
+            return "it is disabled"
+          }
           if (!root.api.values().includes(value)) {
             return `no item "${value}"`
           }
           root.api.select(value, null)
+          return ""
+        },
+        toggle: (args) => {
+          const value = args[0] ?? ""
+          if (root.props.disabled === true) {
+            return "it is disabled"
+          }
+          if (!root.api.values().includes(value)) {
+            return `no item "${value}"`
+          }
+          root.api.toggle(value, null)
           return ""
         },
         highlight: (args) => {
@@ -191,13 +319,16 @@ function createListbox() {
       const Item = slot("item", {
         style: (item) => {
           const theme = item.frame.theme
-          const selected = item.state.value.get() === item.value ? theme.selected : NONE
+          const selected = item.api.isSelected(item.value) ? theme.selected : NONE
+          if (item.props.disabled === true) {
+            return mergeStyles(selected, theme.muted)
+          }
           return item.api.current() === item.value && item.focusWithin
             ? mergeStyles(selected, theme.highlight)
             : selected
         },
         press: (item, key) => {
-          item.api.select(item.value, key)
+          item.api.pick(item.value, key)
         },
         draw: (item) => {
           const { x, y, columns } = item.rect
@@ -281,9 +412,10 @@ function listboxComponent(): ListboxComponent {
 }
 
 /**
- * A list to pick one item from, always visible. Up and Down, Home and End, the page keys and
- * typeahead move the highlight; Enter or Space picks it. `Content` draws `items` and scrolls to
- * the highlight; the wheel scrolls the view and leaves the highlight. Give it a body to draw
+ * A list to pick one item from, or several with `selectionMode: "multiple"`, always visible.
+ * Up and Down, Home and End, the page keys and typeahead move the highlight; Enter or Space
+ * picks it, or toggles it in multiple mode. `Content` draws `items` and scrolls to the
+ * highlight; the wheel scrolls the view and leaves the highlight. Give it a body to draw
  * `Item`s of your own.
  * @experimental
  */
