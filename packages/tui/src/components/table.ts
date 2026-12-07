@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { mergeStyles } from "../app/theme.ts"
+import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
 import { createSelection, type SelectionMode } from "../behaviors/selection.ts"
 import {
@@ -407,7 +407,7 @@ function createTable() {
             x,
             y,
             line(columns.map((column) => column.label)),
-            mergeStyles(mergeStyles(theme.heading, theme.muted), instance),
+            instanceStyle(mergeStyles(theme.heading, theme.muted), instance),
             content.rect,
           )
           const at = content.api.current()
@@ -447,7 +447,7 @@ function createTable() {
               : item.value === at && content.focused
                 ? mergeStyles(base, theme.highlight)
                 : base
-            const style = mergeStyles(role, instance)
+            const style = instanceStyle(role, instance)
             const drawn = line(item.cells)
             const padding = " ".repeat(Math.max(0, room - widthOf(drawn)))
             text(content.frame, x, y + 1 + row, drawn + padding, style, content.rect)

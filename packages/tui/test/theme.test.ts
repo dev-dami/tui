@@ -21,6 +21,7 @@ import {
   split,
   Switch,
   Table,
+  Tree,
   Tabs,
   text,
   type Theme,
@@ -218,6 +219,117 @@ test("tabs and checkboxes draw their instance's style over their roles", () => {
   assert.equal(app.cell(0, 0).fg, 6)
   assert.equal(app.cell(0, 1).fg, 3)
   assert.equal(app.cell(0, 2).fg, 3)
+})
+
+/** What each of a small app's first four rows is filled with. */
+function fills(app: ReturnType<typeof createTestApp>) {
+  return [0, 1, 2, 3].map((y) => app.cell(2, y).bg)
+}
+
+test("on a raised surface, a list's highlight keeps its own background", () => {
+  const surface = { bg: 5 }
+  const raised: Theme = { ...defaultTheme, highlight: { bg: 4, fg: 0 } }
+  const rows = choices.map((choice) => ({ value: choice.value, cells: [choice.label] }))
+  const where = { x: 0, y: 0, columns: 12, rows: 4 }
+  const second = choices[1]?.value ?? ""
+
+  const list = createTestApp({
+    columns: 12,
+    rows: 4,
+    theme: raised,
+    view: (frame) =>
+      Listbox.Root(
+        frame,
+        { id: "list", items: choices, defaultHighlighted: second, style: surface, autoFocus: true },
+        (root) => Listbox.Content(root, where),
+      ),
+  })
+  assert.deepEqual(fills(list).slice(0, 2), [5, 4])
+  assert.equal(list.cell(2, 1).fg, 0)
+
+  const tree = createTestApp({
+    columns: 12,
+    rows: 4,
+    theme: raised,
+    view: (frame) =>
+      Tree.Root(
+        frame,
+        {
+          id: "tree",
+          items: [{ value: "all", label: "All", children: choices }],
+          defaultExpanded: ["all"],
+          defaultHighlighted: second,
+          style: surface,
+          autoFocus: true,
+        },
+        (root) => Tree.Content(root, where),
+      ),
+  })
+  assert.deepEqual(fills(tree).slice(0, 3), [5, 5, 4])
+
+  const table = createTestApp({
+    columns: 12,
+    rows: 4,
+    theme: raised,
+    view: (frame) =>
+      Table.Root(
+        frame,
+        {
+          id: "table",
+          columns: [{ label: "Name" }],
+          rows,
+          defaultHighlighted: second,
+          style: surface,
+          autoFocus: true,
+        },
+        (root) => Table.Content(root, where),
+      ),
+  })
+  assert.deepEqual(fills(table).slice(0, 3), [5, 5, 4])
+
+  const select = createTestApp({
+    columns: 12,
+    rows: 4,
+    theme: raised,
+    view: (frame) =>
+      Select.Root(
+        frame,
+        {
+          id: "select",
+          items: choices,
+          defaultValue: choices[0]?.value,
+          style: surface,
+          autoFocus: true,
+        },
+        (root) => Select.Content(root, where),
+      ),
+  })
+  select.press("enter")
+  select.press("down")
+  // The focused field and the row the keys are on are highlighted; the other row is the surface.
+  assert.deepEqual(fills(select).slice(0, 3), [4, 5, 4])
+
+  // A style's background still fills a part whose role sets none, and its other settings win.
+  const plain = createTestApp({
+    columns: 12,
+    rows: 4,
+    theme: raised,
+    view: (frame) =>
+      Listbox.Root(
+        frame,
+        {
+          id: "list",
+          items: choices,
+          defaultHighlighted: second,
+          style: { bg: 5, fg: 3 },
+          autoFocus: true,
+        },
+        (root) => Listbox.Content(root, where),
+      ),
+  })
+  assert.equal(plain.cell(2, 0).fg, 3)
+  assert.equal(plain.cell(2, 1).bg, 4)
+  assert.equal(plain.cell(2, 1).fg, 3)
 })
 
 test("buttons, radios, switches, selects and sliders draw their instance style", () => {

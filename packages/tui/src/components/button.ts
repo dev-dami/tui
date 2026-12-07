@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { mergeStyles } from "../app/theme.ts"
+import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import { definePrimitive, type PrimitiveContext, type RootProps } from "../primitive/primitive.ts"
 import type { Key } from "../terminal/keys.ts"
 import { truncate } from "../text/text.ts"
@@ -74,7 +74,7 @@ function createButton() {
             : part.focused
               ? mergeStyles(theme.primary, theme.highlight)
               : theme.primary
-        const style = part.props.style ? mergeStyles(base, part.props.style) : base
+        const style = part.props.style ? instanceStyle(base, part.props.style) : base
         text(part.frame, part.rect.x, part.rect.y, `[ ${label} ]`, style, part.rect)
       }
       return { Root, Content: skippable(live, off) }

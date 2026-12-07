@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { mergeStyles } from "../app/theme.ts"
+import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
 import { scrollIntoView } from "../behaviors/scroll.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
@@ -229,14 +229,14 @@ function createRadioGroup() {
               : current && part.focused
                 ? mergeStyles(selectedStyle, theme.highlight)
                 : selectedStyle
-          const style = part.props.style ? mergeStyles(base, part.props.style) : base
+          const style = part.props.style ? instanceStyle(base, part.props.style) : base
           const markBase = part.props.disabled === true || !selected ? theme.muted : theme.primary
           const mark = text(
             part.frame,
             x,
             y + row,
             selected ? "◉ " : "○ ",
-            part.props.style ? mergeStyles(markBase, part.props.style) : markBase,
+            part.props.style ? instanceStyle(markBase, part.props.style) : markBase,
             part.rect,
           )
           const label = truncate(item.label || item.value, Math.max(0, x + columns - mark))

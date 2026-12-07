@@ -89,6 +89,17 @@ function mergeStyles(under: StyleInput, over: StyleInput) {
   }
 }
 
+/**
+ * An instance's `style` over what a part draws with. Its settings take the place of the part's,
+ * except a background the part sets itself, such as a highlight's or a selection's: that stays,
+ * so a list on a colored surface still shows where it is.
+ */
+function instanceStyle(part: StyleInput, instance: StyleInput) {
+  const merged = mergeStyles(part, instance)
+  merged.bg = part.bg ?? instance.bg
+  return merged
+}
+
 const ROLES: readonly (keyof Theme)[] = [
   "primary",
   "success",
@@ -133,4 +144,4 @@ function mergeThemes(theme: Theme, over: Partial<Theme> | undefined): Theme {
   return merged ?? theme
 }
 
-export { defaultTheme, mergeStyles, mergeThemes, type Theme }
+export { defaultTheme, instanceStyle, mergeStyles, mergeThemes, type Theme }

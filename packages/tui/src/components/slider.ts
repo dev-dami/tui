@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { mergeStyles } from "../app/theme.ts"
+import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import type { StyleInput } from "../cells/style.ts"
 import {
   type ChangeDetails,
@@ -200,7 +200,7 @@ function createSlider() {
       function drawSlider(part: SliderPart) {
         const theme = part.theme
         const styleOf = (role: StyleInput) =>
-          part.props.style ? mergeStyles(role, part.props.style) : role
+          part.props.style ? instanceStyle(role, part.props.style) : role
         const disabled = part.props.disabled === true
         const { min, max } = bounds(part.props)
         const value = clamp(part.state.value.get(), min, max)

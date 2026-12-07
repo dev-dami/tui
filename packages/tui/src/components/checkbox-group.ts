@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { mergeStyles } from "../app/theme.ts"
+import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
 import { scrollIntoView } from "../behaviors/scroll.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
@@ -186,13 +186,13 @@ function createCheckboxGroup() {
             const chosen = on ? theme.selected : NONE
             const highlighted =
               item.value === at && content.focused ? mergeStyles(chosen, theme.highlight) : chosen
-            const style = mergeStyles(highlighted, instance)
+            const style = instanceStyle(highlighted, instance)
             const mark = text(
               content.frame,
               x,
               y + row,
               on ? "◼ " : "◻ ",
-              mergeStyles(on ? theme.primary : theme.muted, instance),
+              instanceStyle(on ? theme.primary : theme.muted, instance),
               content.rect,
             )
             const label = truncate(item.label || item.value, Math.max(0, x + columns - mark))

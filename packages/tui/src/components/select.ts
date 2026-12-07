@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { mergeStyles } from "../app/theme.ts"
+import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
 import { scrollIntoView } from "../behaviors/scroll.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
@@ -284,7 +284,7 @@ function createSelect() {
             : chosen
               ? theme.selected
               : NONE
-        const style = part.props.style ? mergeStyles(base, part.props.style) : base
+        const style = part.props.style ? instanceStyle(base, part.props.style) : base
         text(part.frame, part.rect.x, part.rect.y, line, style, part.rect)
         if (!open) {
           return
@@ -308,7 +308,7 @@ function createSelect() {
           const highlighted =
             current && part.focused ? mergeStyles(selectedStyle, theme.highlight) : selectedStyle
           const itemStyle = part.props.style
-            ? mergeStyles(highlighted, part.props.style)
+            ? instanceStyle(highlighted, part.props.style)
             : highlighted
           const rowLine = truncate(`${selected ? "● " : "  "}${item.label || item.value}`, columns)
           text(part.frame, part.rect.x, part.rect.y + 1 + row, rowLine, itemStyle, part.rect)

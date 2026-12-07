@@ -333,7 +333,7 @@ runApp({
 
 ## Per-instance styles
 
-Every component takes `theme`, a partial theme for that instance, and `style`, a style for its content. A role given in `theme` keeps the settings from the app's theme that it does not set, so `{ selected: { fg: 4 } }` colors one list's chosen item without changing its bold. `style` is drawn over the role styles, so its color and attributes win.
+Every component takes `theme`, a partial theme for that instance, and `style`, a style for its content. A role given in `theme` keeps the settings from the app's theme that it does not set, so `{ selected: { fg: 4 } }` colors one list's chosen item without changing its bold. `style` is drawn over the role styles, so its color and attributes win. A background a role sets itself is the exception: a `highlight` or `selection` fill stays over the style's `bg`, so a list on a raised surface still shows the row the keys are on.
 
 ```ts
 import { type Frame, Listbox, runApp, split, text } from "tui"

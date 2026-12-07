@@ -1,7 +1,7 @@
 import type { Rect } from "../cells/cells.ts"
 import type { StyleInput } from "../cells/style.ts"
 import type { FocusDetails, Frame } from "../app/frame.ts"
-import { mergeStyles, mergeThemes, type Theme } from "../app/theme.ts"
+import { instanceStyle, mergeThemes, type Theme } from "../app/theme.ts"
 import type { Key } from "../terminal/keys.ts"
 
 /**
@@ -271,7 +271,10 @@ interface RootProps {
   agent?: "secret" | "hidden"
   /** Roles to draw this instance with: each one keeps its settings from the app's theme that it doesn't set. */
   theme?: Partial<Theme>
-  /** A style for this instance's content, over the role styles it's drawn with. */
+  /**
+   * A style for this instance's content, over the role styles it's drawn with. A background a
+   * role sets itself, such as a highlight's, stays over this style's `bg`.
+   */
   style?: StyleInput
   /** Takes the focus when nothing else does: the first frame, or after the focused part goes. */
   autoFocus?: boolean
@@ -464,7 +467,7 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
       if (options.style || parent.props.style) {
         const own = options.style ? options.style(current) : NO_STYLE
         current.style = frame.styles.style(
-          parent.props.style ? mergeStyles(own, parent.props.style) : own,
+          parent.props.style ? instanceStyle(own, parent.props.style) : own,
         )
       }
       if (item.value) {

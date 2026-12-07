@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { mergeStyles } from "../app/theme.ts"
+import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import type { StyleInput } from "../cells/style.ts"
 import {
   type ChangeDetails,
@@ -141,7 +141,7 @@ function createTabs() {
               column,
               y,
               label,
-              mergeStyles(highlighted, instance),
+              instanceStyle(highlighted, instance),
               list.rect,
             )
           }

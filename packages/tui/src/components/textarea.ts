@@ -1,5 +1,5 @@
 import { text } from "../app/frame.ts"
-import { mergeStyles } from "../app/theme.ts"
+import { instanceStyle } from "../app/theme.ts"
 import { scrollIntoView } from "../behaviors/scroll.ts"
 import { createTextEditing, type TextEditReason } from "../behaviors/text-editing.ts"
 import {
@@ -315,7 +315,7 @@ function createTextarea() {
               x,
               y,
               placeholder,
-              field.props.style ? mergeStyles(muted, field.props.style) : muted,
+              field.props.style ? instanceStyle(muted, field.props.style) : muted,
               field.rect,
             )
           }
