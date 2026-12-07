@@ -107,6 +107,8 @@ const app = createTestApp({
 console.log(app.screen().join("\n"))
 ```
 
+`updateImage(image, pixels?, width?, height?)` says the pixels changed, with other pixels or another size when given. The next `drawImage` sends them under the same id, so the terminal replaces the picture it has. `freeImage(frame, image)` frees the terminal's copy of an image that won't be drawn again; drawing it later sends it again.
+
 ## Filtering
 
 `createFilter()` finds the lines of a list that match a query, a few milliseconds a frame. Call `update(lines, query, budget?)` every frame and draw the matches found so far. `count` is how many match, `at(index)` is the index in the list of the `index`th match, and `scanned` and `done` say how much of the list has been tested.

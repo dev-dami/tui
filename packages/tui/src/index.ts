@@ -19,7 +19,7 @@ export { type Color, createStyles, type StyleInput, type Styles } from "./cells/
 export { type Border, drawBox } from "./draw/box.ts"
 export { type Canvas, type CanvasMode, createCanvas, drawCanvas } from "./draw/canvas.ts"
 export { type Chart, type ChartOptions, type ChartSeries, createChart } from "./draw/chart.ts"
-export { createImage, drawImage, type Image } from "./draw/image.ts"
+export { createImage, drawImage, freeImage, type Image, updateImage } from "./draw/image.ts"
 export { drawShader, rgb, type Shade } from "./draw/shader.ts"
 export { createFilter, drawMatches, type Filter, findMatch } from "./search/filter.ts"
 export {

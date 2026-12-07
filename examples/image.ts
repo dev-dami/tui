@@ -3,6 +3,7 @@ import {
   createImage,
   drawImage,
   type Frame,
+  freeImage,
   type Image,
   type Rect,
   runApp,
@@ -129,6 +130,10 @@ function keep(image: Image, width: number, height: number) {
   cache.set(keyOf(width, height), image)
   const oldest = cache.keys().next().value
   if (cache.size > CACHED && oldest !== undefined) {
+    const dropped = cache.get(oldest)
+    if (dropped && current) {
+      freeImage(current, dropped)
+    }
     cache.delete(oldest)
   }
 }

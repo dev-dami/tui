@@ -1,7 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { graphicsOf } from "../src/app/app.ts"
-import { createImage, createKeyReader, createTestApp, drawImage } from "../src/index.ts"
+import {
+  createImage,
+  createKeyReader,
+  createTestApp,
+  drawImage,
+  freeImage,
+  updateImage,
+} from "../src/index.ts"
 
 // Red and green over blue and nothing.
 const pixels = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0])
@@ -51,6 +58,78 @@ test("with the graphics protocol, an image is sent once and placed again only at
   app.frame.redraw()
   app.settle()
   assert.equal(app.graphics(), `\x1b_Ga=p,U=1,i=${image.id},p=1,c=2,r=2,q=2\x1b\\`)
+})
+
+test("an updated image is sent again under its id, and a freed one is deleted", () => {
+  const image = createImage(pixels, 2, 2)
+  const app = createTestApp({
+    graphics: true,
+    columns: 2,
+    rows: 2,
+    view: (frame) => drawImage(frame, frame.rect, image),
+  })
+  app.graphics()
+  const next = new Uint8Array(3 * 1 * 4).fill(9)
+  updateImage(image, next, 3, 1)
+  app.frame.redraw()
+  app.settle()
+  assert.equal(
+    app.graphics(),
+    `\x1b_Ga=t,f=32,s=3,v=1,i=${image.id},q=2,m=0;${Buffer.from(next).toString("base64")}\x1b\\` +
+      `\x1b_Ga=p,U=1,i=${image.id},p=1,c=2,r=2,q=2\x1b\\`,
+  )
+  // The same pixels, changed in place.
+  next.fill(7)
+  updateImage(image)
+  app.frame.redraw()
+  app.settle()
+  assert.ok(app.graphics().includes(Buffer.from(next).toString("base64")))
+  freeImage(app.frame, image)
+  assert.equal(app.graphics(), `\x1b_Ga=d,d=I,i=${image.id},q=2\x1b\\`)
+  // Freed twice, nothing more is said; drawn again, it is sent again.
+  freeImage(app.frame, image)
+  assert.equal(app.graphics(), "")
+  app.frame.redraw()
+  app.settle()
+  assert.ok(app.graphics().startsWith(`\x1b_Ga=t,f=32,s=3,v=1,i=${image.id}`))
+})
+
+test("an image updated and freed before it's drawn again is still deleted in the terminal", () => {
+  const image = createImage(pixels, 2, 2)
+  const app = createTestApp({
+    graphics: true,
+    columns: 4,
+    rows: 2,
+    view: (frame) => drawImage(frame, frame.rect, image),
+  })
+  app.graphics()
+  // The terminal still holds the pixels sent before the update.
+  updateImage(image, new Uint8Array(2 * 2 * 4), 2, 2)
+  freeImage(app.frame, image)
+  assert.equal(app.graphics(), `\x1b_Ga=d,d=I,i=${image.id},q=2\x1b\\`)
+  freeImage(app.frame, image)
+  assert.equal(app.graphics(), "")
+  // One that was never sent has nothing to delete, updated or not.
+  const unsent = createImage(pixels, 2, 2)
+  updateImage(unsent)
+  freeImage(app.frame, unsent)
+  assert.equal(app.graphics(), "")
+})
+
+test("an updated image is fitted again in half blocks, and freeing one sends nothing there", () => {
+  const image = createImage(pixels, 2, 2)
+  const app = createTestApp({
+    columns: 4,
+    rows: 1,
+    view: (frame) => drawImage(frame, frame.rect, image),
+  })
+  assert.deepEqual(app.screen(), [" ▀▀"])
+  updateImage(image, new Uint8Array(2 * 2 * 4), 2, 2)
+  app.frame.redraw()
+  app.settle()
+  assert.deepEqual(app.screen(), [""])
+  freeImage(app.frame, image)
+  assert.equal(app.graphics(), "")
 })
 
 test("a large image is sent in pieces of 4096, and an empty one draws nothing", () => {
