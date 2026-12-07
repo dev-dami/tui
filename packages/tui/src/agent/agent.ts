@@ -417,7 +417,12 @@ function createAgent(app: AgentApp, options: { allow?: (action: AgentAction) => 
       const result = runAsAgent(() => run(step))
       for (const change of result.changes) {
         const entry = find(change.ref)
-        changes.push(entry?.secret ? { ref: change.ref, key: change.key, value: REDACTED } : change)
+        const secret = entry?.secret === true || result.secrets.has(change)
+        changes.push({
+          ref: change.ref,
+          key: change.key,
+          value: secret ? REDACTED : change.value,
+        })
       }
       if (result.error) {
         error = `${step.ref || "keys"} ${step.action}: ${result.error}`

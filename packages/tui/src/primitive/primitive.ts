@@ -45,15 +45,22 @@ interface AgentEntry {
   describe: () => AgentDescription
 }
 
-// The changes the agent's current step makes, while it runs one.
-let agentChanges: AgentChange[] | null = null
+// The changes the agent's current step makes, while it runs one, and the ones whose component
+// was secret when it changed: a component can hide itself in its change callback before the
+// agent looks its ref up again.
+interface AgentChanges {
+  changes: AgentChange[]
+  secrets: Set<AgentChange>
+}
+
+let agentChanges: AgentChanges | null = null
 
 /** @internal Runs `step` as the agent: its changes report the source `"agent"` and are listed. */
 function runAsAgent(step: () => string) {
-  const changes: AgentChange[] = []
-  agentChanges = changes
+  const run: AgentChanges = { changes: [], secrets: new Set<AgentChange>() }
+  agentChanges = run
   try {
-    return { error: step(), changes }
+    return { error: step(), changes: run.changes, secrets: run.secrets }
   } finally {
     agentChanges = null
   }
@@ -177,7 +184,13 @@ function controllable<Props, T extends AgentValue>(
     } else if (given !== value) {
       controlledChanged = true
     }
-    agentChanges?.push({ ref: context.id, key: name, value })
+    if (agentChanges) {
+      const change: AgentChange = { ref: context.id, key: name, value }
+      agentChanges.changes.push(change)
+      if ((context.props() as RootProps).agent === "secret") {
+        agentChanges.secrets.add(change)
+      }
+    }
     context.redraw()
     return true
   }

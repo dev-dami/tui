@@ -1200,3 +1200,60 @@ test("dialog restoration keeps the restore reason", () => {
   assert.equal(agent.act({ steps: [{ ref: "dialog", action: "close", args: [] }] }).ok, true)
   assert.deepEqual(backgroundReasons, ["restore"])
 })
+
+test("act redacts a secret change when its component hides in the change", () => {
+  const state = { show: true, token: "" }
+  const app = createTestApp({
+    columns: 20,
+    rows: 2,
+    view: (frame: Frame) => {
+      if (!state.show) {
+        text(frame, 0, 0, "hidden")
+        return
+      }
+      Input.Root(
+        frame,
+        {
+          id: "token",
+          label: "Token",
+          agent: "secret",
+          value: state.token,
+          onValueChange: (value) => {
+            state.token = value
+            state.show = false
+          },
+        },
+        (root) => Input.Field(root, { ...frame.rect, rows: 1 }),
+      )
+    },
+  })
+  const result = createAgent(app).act({
+    steps: [{ ref: "token", action: "setValue", args: ["hunter2"] }],
+  })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(result.changes, [{ ref: "token", key: "value", value: "[redacted]" }])
+})
+
+test("act still reports a visible component's change in plain text", () => {
+  const state = { token: "" }
+  const app = createTestApp({
+    columns: 20,
+    rows: 2,
+    view: (frame: Frame) =>
+      Input.Root(
+        frame,
+        {
+          id: "name",
+          value: state.token,
+          onValueChange: (value) => {
+            state.token = value
+          },
+        },
+        (root) => Input.Field(root, { ...frame.rect, rows: 1 }),
+      ),
+  })
+  const result = createAgent(app).act({
+    steps: [{ ref: "name", action: "setValue", args: ["plain"] }],
+  })
+  assert.deepEqual(result.changes, [{ ref: "name", key: "value", value: "plain" }])
+})
