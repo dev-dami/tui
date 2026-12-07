@@ -17,24 +17,24 @@ Every component is drawn from your state on every frame. A component that is lef
 
 A component is a `Root` plus one or more parts. Draw the root with the frame, its props, and a body that draws the parts, for example `Listbox.Root(frame, { id: "fruits", items }, (root) => Listbox.Content(root, list))`. A part takes its parent, a rect, and an optional body and item. A part with a body draws that instead of its own content. The `id` tells two instances of the same component apart and keeps each one's state between frames.
 
-| Component       | Parts                     | What it does                                                                                                   |
-| --------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `Listbox`       | `Root`, `Content`, `Item` | Picks one item or several. Up and Down, Home and End, the page keys, and typeahead move; Enter or Space picks. |
-| `CheckboxGroup` | `Root`, `Content`         | Checks any number of items. Space checks or unchecks; Enter submits.                                           |
-| `Button`        | `Root`, `Content`         | An action. Enter or Space, or a click, calls `onPress`.                                                        |
-| `RadioGroup`    | `Root`, `Content`         | One choice among several. The arrows move and choose.                                                          |
-| `Switch`        | `Root`, `Content`         | One setting that is on or off. Space or Enter toggles it.                                                      |
-| `Slider`        | `Root`, `Content`         | A number in a range. The arrows step, Home and End jump, a click sets it.                                      |
-| `Select`        | `Root`, `Content`         | One item from a list, opened below the field when focused.                                                     |
-| `Tabs`          | `Root`, `List`            | Opens one tab at a time. Left and Right move.                                                                  |
-| `Table`         | `Root`, `Content`         | Shows rows and columns and picks one row or several. Header row is drawn by `Content`.                         |
-| `Tree`          | `Root`, `Content`, `Item` | Picks one node from nested nodes. Right and Left expand and collapse; the keys follow visible rows.            |
-| `Input`         | `Root`, `Field`           | One line of text, edited like a shell.                                                                         |
-| `Textarea`      | `Root`, `Field`           | Wrapped text with a cursor. Enter starts a new line unless `onSubmit` is given.                                |
-| `Dialog`        | `Root`, `Content`         | A box over everything else. While open, keys and focus stay inside it.                                         |
-| `ScrollArea`    | `Root`, `Viewport`        | Content taller than its view, with a scroll bar.                                                               |
+| Component       | Parts                      | What it does                                                                                                   |
+| --------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `Listbox`       | `Root`, `Content`, `Item`  | Picks one item or several. Up and Down, Home and End, the page keys, and typeahead move; Enter or Space picks. |
+| `CheckboxGroup` | `Root`, `Content`, `Item`  | Checks any number of items. Space checks or unchecks; Enter submits.                                           |
+| `Button`        | `Root`, `Content`          | An action. Enter or Space, or a click, calls `onPress`.                                                        |
+| `RadioGroup`    | `Root`, `Content`, `Item`  | One choice among several. The arrows move and choose.                                                          |
+| `Switch`        | `Root`, `Content`          | One setting that is on or off. Space or Enter toggles it.                                                      |
+| `Slider`        | `Root`, `Content`, `Track` | A number in a range. The arrows step, Home and End jump, a click sets it.                                      |
+| `Select`        | `Root`, `Content`, `Item`  | One item from a list, opened below the field when focused.                                                     |
+| `Tabs`          | `Root`, `List`, `Item`     | Opens one tab at a time. Left and Right move.                                                                  |
+| `Table`         | `Root`, `Content`, `Item`  | Shows rows and columns and picks one row or several. Header row is drawn by `Content`.                         |
+| `Tree`          | `Root`, `Content`, `Item`  | Picks one node from nested nodes. Right and Left expand and collapse; the keys follow visible rows.            |
+| `Input`         | `Root`, `Field`            | One line of text, edited like a shell.                                                                         |
+| `Textarea`      | `Root`, `Field`            | Wrapped text with a cursor. Enter starts a new line unless `onSubmit` is given.                                |
+| `Dialog`        | `Root`, `Content`          | A box over everything else. While open, keys and focus stay inside it.                                         |
+| `ScrollArea`    | `Root`, `Viewport`         | Content taller than its view, with a scroll bar.                                                               |
 
-`Listbox.Content` scrolls to the highlight and draws `items` when it is given no body. `ScrollArea.Viewport` draws `lines`, or tells a body how many rows are in view with `total`. `Dialog.Content` draws a border and traps the keys. Every component also takes `theme` and `style` for that instance; see [Per-instance styles](#per-instance-styles).
+`Listbox.Content` scrolls to the highlight and draws `items` when it is given no body. A body draws the items itself, anywhere in the rect: each `Item` it draws keeps its click, and gets the style the component would have drawn it in as `item.style`. The same holds for the `Item` of a `CheckboxGroup`, `RadioGroup`, `Select`, `Tabs`, `Table`, and `Tree`, and for a `Slider`'s `Track`; see [Customizing components](/docs/guides/customizing). `ScrollArea.Viewport` draws `lines`, or tells a body how many rows are in view with `total`. `Dialog.Content` draws a border and traps the keys. Every component also takes `theme` and `style` for that instance; see [Per-instance styles](#per-instance-styles).
 
 Roots also take the focus props: `autoFocus` asks for the focus when nothing else does, `tabIndex` sets the place in Tab order, `focusable: false` leaves the component out of Tab order, `autoFocus` and `app.focus` and takes no keys while the wheel under it still scrolls it, `disabled` additionally stops clicks and the wheel, and `onFocus(details)` and `onBlur(details)` hear each change once. The app moves the focus with `app.focus(id)`, where `id` is a component's `id` or one of its part ids, and reads it with `app.focused()`. Tab visits parts with a `tabIndex` first, lowest first, then the rest in draw order. A part built with `definePrimitive` can accept Tab itself with the `acceptsTab` slot option.
 
@@ -363,7 +363,7 @@ runApp({ view })
 
 ## Theme
 
-Components, prompts, and Markdown take their styles from a `Theme`. Its roles are `primary`, `success`, `destructive`, `muted`, `highlight`, `selected`, `code`, `link`, `heading`, `border`, and `match`, and the state roles `disabled`, `hover`, `active`, `warning`, `info`, `selection`, and `focusBorder`. Each role is a style, so it can be a color, bold, or both. `defaultTheme` dims `disabled`, underlines `hover`, bolds `active`, colors `warning` and `info` from the palette, fills `selection` with palette color 8, and draws `focusBorder` in cyan. It uses the terminal's palette and follows its light or dark theme. Spread it to change a role:
+Components, prompts, and Markdown take their styles from a `Theme`. Its roles are `primary`, `success`, `destructive`, `muted`, `highlight`, `selected`, `code`, `link`, `heading`, `border`, and `match`, and the state roles `disabled`, `hover`, `active`, `warning`, `info`, `selection`, and `focusBorder`. Each role is a style, so it can be a color, bold, or both. `defaultTheme` fills `highlight` with palette color 6 and draws its text in the terminal's background, dims `disabled`, underlines `hover`, draws `active`, the open tab, in color 6 and underlined, colors `warning` and `info` from the palette, fills `selection` with palette color 8, and draws `focusBorder` in cyan. It uses the terminal's palette and follows its light or dark theme. Spread it to change a role:
 
 ```ts
 import { defaultTheme, runApp, text } from "tui"
@@ -372,6 +372,91 @@ runApp({
   theme: { ...defaultTheme, primary: { fg: "#ff5f00", bold: true } },
   view: (frame) => {
     text(frame, 0, 0, "Hello", frame.theme.primary)
+  },
+})
+```
+
+## Glyphs
+
+The characters components draw with are in a table too, by name: `checked` and `unchecked`, `radioOn` and `radioOff`, `switchOn` and `switchOff`, `expanded` and `collapsed`, `selectOpen` and `selectClosed`, `selected`, `check`, `sliderFilled`, `sliderEmpty` and `sliderKnob`, `scrollThumb` and `scrollTrack`, `buttonStart` and `buttonEnd`, and `border`, which names a box border or is `none`. `runApp` takes `glyphs` for the whole app and every component takes `glyphs` for one instance, and each needs only the names it changes. A glyph can be more than one cell wide: the label beside it moves over, and a click anywhere on a tree's marker still folds its branch. The slider's and the scroll bar's are one cell each.
+
+`asciiGlyphs` is a full set from the characters every terminal and font has, for a console or a font where the default ones don't draw.
+
+```ts
+import { asciiGlyphs, CheckboxGroup, runApp, split } from "tui"
+
+const toppings = [
+  { value: "basil", label: "Basil" },
+  { value: "olives", label: "Olives" },
+]
+
+runApp({
+  glyphs: process.env.TERM === "linux" ? asciiGlyphs : { checked: "✓", unchecked: "·" },
+  view: (frame) => {
+    const [left, right] = split(frame.rect, "columns", [20, -1])
+    CheckboxGroup.Root(frame, { id: "app", items: toppings, defaultValue: ["basil"] }, (root) =>
+      CheckboxGroup.Content(root, left),
+    )
+    CheckboxGroup.Root(
+      frame,
+      {
+        id: "own",
+        items: toppings,
+        defaultValue: ["basil"],
+        glyphs: { checked: "[x]", unchecked: "[ ]" },
+      },
+      (root) => CheckboxGroup.Content(root, right),
+    )
+  },
+})
+```
+
+A custom primitive reads the resolved table from `part.glyphs`.
+
+## Spacing
+
+The cells components leave between and around what they draw are a third table. `gap` is what sits between a mark and its label: a checkbox, a radio mark, a switch, a tree's marker, a select's arrow, and a slider's label and value. `padding` is what sits either side of a button's label, a tab's, and a list row's. `indent` is what each level of a tree moves its rows in, and `columnGap` is what sits between a table's columns. `defaultSpacing` is one cell for each and two for `indent`. `runApp` takes `spacing` for the app and every component takes it for one instance, each with only the names it changes. Clicks follow: a tab and a tree's marker are pressed where the spacing put them.
+
+```ts
+import { Listbox, runApp, split, Tree } from "tui"
+
+const files = [
+  { value: "src", label: "src", children: [{ value: "app", label: "app.ts" }] },
+  { value: "docs", label: "docs" },
+]
+
+runApp({
+  spacing: { padding: 2 },
+  view: (frame) => {
+    const [left, right] = split(frame.rect, "columns", [24, -1])
+    Listbox.Root(frame, { id: "list", items: files }, (root) => Listbox.Content(root, left))
+    Tree.Root(
+      frame,
+      { id: "tree", items: files, defaultExpanded: ["src"], spacing: { indent: 4, gap: 2 } },
+      (root) => Tree.Content(root, right),
+    )
+  },
+})
+```
+
+A few parts can be left out. A `Slider` with `showValue: false` draws only its track, and `format` turns its value into the text beside it, such as `` (value) => `${value}%` ``. A `ScrollArea` with `scrollbar: false` gives its content every column. A `Dialog` whose `border` glyph is `"none"` draws its surface with no box, and its body gets the whole rect.
+
+## The classic look
+
+Earlier, the highlight was a plain inverse, a switch was `[●]`, the open tab was bold, and a scroll bar drew its track. That look is `classic`, an object with a `theme`, `glyphs`, and `spacing` to spread into an app's options. `classicTheme` and `classicGlyphs` are its parts, for an app that wants only one.
+
+```ts
+import { classic, Listbox, runApp } from "tui"
+
+const files = [
+  { value: "src", label: "src" },
+  { value: "docs", label: "docs" },
+]
+
+runApp({
+  ...classic,
+  view: (frame) => {
+    Listbox.Root(frame, { id: "files", items: files }, (root) => Listbox.Content(root, frame.rect))
   },
 })
 ```

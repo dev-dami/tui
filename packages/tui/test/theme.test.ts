@@ -126,6 +126,8 @@ test("a theme prop overrides roles for one instance, and the keys keep their rol
   const app = createTestApp({
     columns: 20,
     rows: 2,
+    // A highlight with no color of its own, so each row's own color shows under it.
+    theme: { ...defaultTheme, highlight: { inverse: true } },
     view: (frame) => {
       const [left, right] = split(frame.rect, "columns", [10, -1])
       Listbox.Root(frame, { id: "plain", items: choices, value: "a" }, (root) =>
@@ -377,6 +379,8 @@ test("a controlled value and an uncontrolled one keep their instance's style by 
   const app = createTestApp({
     columns: 20,
     rows: 2,
+    // A highlight with no color of its own, so each row's own color shows under it.
+    theme: { ...defaultTheme, highlight: { inverse: true } },
     mouse: true,
     view: (frame) => {
       const [left, right] = split(frame.rect, "columns", [10, -1])
@@ -443,6 +447,8 @@ test("an agent acts on a component with its own theme", () => {
   const app = createTestApp({
     columns: 10,
     rows: 2,
+    // A highlight with no color of its own, so each row's own color shows under it.
+    theme: { ...defaultTheme, highlight: { inverse: true } },
     view: (frame) =>
       Listbox.Root(frame, { id: "files", items: choices, theme: { selected: { fg: 1 } } }, (root) =>
         Listbox.Content(root, frame.rect),
@@ -458,7 +464,7 @@ test("an agent acts on a component with its own theme", () => {
 test("the default theme has a style for each state, and a theme merges by role", () => {
   assert.deepEqual(defaultTheme.disabled, { dim: true })
   assert.deepEqual(defaultTheme.hover, { underline: true })
-  assert.deepEqual(defaultTheme.active, { bold: true })
+  assert.deepEqual(defaultTheme.active, { fg: 6, bold: true, underline: true })
   assert.deepEqual(defaultTheme.warning, { fg: 3, bold: true })
   assert.deepEqual(defaultTheme.info, { fg: 4 })
   assert.deepEqual(defaultTheme.selection, { bg: 8 })
@@ -627,13 +633,13 @@ test("a select with nothing chosen draws its placeholder muted", () => {
   const app = createTestApp({
     columns: 20,
     rows: 2,
-    theme: { ...defaultTheme, muted: { fg: 8 } },
+    theme: { ...defaultTheme, muted: { fg: 8 }, highlight: { inverse: true } },
     view: (frame) => {
       Select.Root(frame, { id: "select", items: choices, placeholder: "Pick" }, (root) =>
         Select.Content(root, { x: 0, y: 0, columns: 20, rows: 1 }),
       )
     },
   })
-  assert.equal(app.screen()[0], "Pick ▸")
+  assert.equal(app.screen()[0], "Pick ▾")
   assert.equal(app.cell(0, 0).fg, 8)
 })

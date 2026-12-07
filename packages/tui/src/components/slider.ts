@@ -13,9 +13,6 @@ import { widthOf } from "../text/text.ts"
 import { skippable } from "./control.ts"
 
 const NONE: StyleInput = {}
-const FILLED = "━"
-const EMPTY = "─"
-const KNOB = "●"
 
 /** @experimental */
 interface SliderProps extends RootProps {
@@ -30,15 +27,12 @@ interface SliderProps extends RootProps {
   max?: number
   /** How far a key moves it. 1 unless set. */
   step?: number
+  /** The value as text, beside the track: a unit or a name for it. The number itself unless set. */
+  format?: (value: number) => string
+  /** Whether the value is drawn beside the track. It is unless this is false. */
+  showValue?: boolean
   /** Whether it takes keys and clicks. A disabled slider draws with the `disabled` role and Tab skips it. */
   disabled?: boolean
-}
-
-interface SliderTrack {
-  label: string
-  valueText: string
-  start: number
-  width: number
 }
 
 /** The range a slider moves in: `min`, `max` and a positive `step`. */
@@ -162,93 +156,95 @@ function createSlider() {
       },
     }),
     slots: (slot, Root) => {
+      const Track = slot("track", {
+        // The knob's style, and the one a body draws with: the highlight is on it with the focus.
+        style: (track) => {
+          const theme = track.theme
+          if (track.props.disabled === true) {
+            return theme.disabled
+          }
+          return track.focusWithin ? mergeStyles(theme.primary, theme.highlight) : theme.primary
+        },
+        mouse: (key, track) => {
+          const mouse = key.mouse
+          const drags = mouse?.action === "press" || mouse?.action === "drag"
+          const { x, columns } = track.rect
+          if (!drags || mouse.button !== "left" || track.props.disabled === true || columns <= 0) {
+            return false
+          }
+          const { min, max, step } = bounds(track.props)
+          const fraction = columns === 1 ? 0 : clamp((mouse.x - x) / (columns - 1), 0, 1)
+          track.api.setValue(snap(min + fraction * (max - min), min, max, step), key)
+          return true
+        },
+        draw: (track) => {
+          const theme = track.theme
+          const styleOf = (role: StyleInput) =>
+            track.props.style ? instanceStyle(role, track.props.style) : role
+          const disabled = track.props.disabled === true
+          const { min, max } = bounds(track.props)
+          const value = clamp(track.state.value.get(), min, max)
+          const { x, y, columns: width } = track.rect
+          if (width <= 0) {
+            return
+          }
+          const fraction = max > min ? (value - min) / (max - min) : 0
+          const knob = Math.min(width - 1, Math.max(0, Math.round(fraction * (width - 1))))
+          const filledStyle = styleOf(disabled ? theme.disabled : theme.primary)
+          let at = x
+          if (knob > 0) {
+            at = text(
+              track.frame,
+              at,
+              y,
+              track.glyphs.sliderFilled.repeat(knob),
+              filledStyle,
+              track.rect,
+            )
+          }
+          at = text(track.frame, at, y, track.glyphs.sliderKnob, track.style, track.rect)
+          text(
+            track.frame,
+            at,
+            y,
+            track.glyphs.sliderEmpty.repeat(Math.max(0, width - knob - 1)),
+            styleOf(disabled ? theme.disabled : theme.muted),
+            track.rect,
+          )
+        },
+      })
       const live = slot("content", {
         focusable: true,
         keys: (key, part) => part.api.navigate(key),
-        mouse: (key, part) => {
-          const mouse = key.mouse
-          const drags = mouse?.action === "press" || mouse?.action === "drag"
-          if (!drags || mouse.button !== "left") {
-            return false
-          }
-          const value = valueAt(part, mouse.x)
-          if (value === null) {
-            return false
-          }
-          part.api.setValue(value, key)
-          return true
-        },
         draw: (part) => drawSlider(part),
       })
       const off = slot("content", { draw: (part) => drawSlider(part) })
       type SliderPart = Parameters<typeof live>[0]
-      /** Where the label, the track and the value sit in a slider's rect. */
-      function layout(part: SliderPart): SliderTrack {
-        const label = part.props.label ? `${part.props.label} ` : ""
-        const valueText = ` ${String(part.state.value.get())}`
-        const columns = Math.max(0, part.rect.columns)
-        const labelWidth = Math.min(widthOf(label), columns)
-        const valueWidth = Math.min(widthOf(valueText), Math.max(0, columns - labelWidth))
-        const end = part.rect.x + columns - valueWidth
-        return {
-          label,
-          valueText,
-          start: part.rect.x + labelWidth,
-          width: Math.max(0, end - part.rect.x - labelWidth),
-        }
-      }
       function drawSlider(part: SliderPart) {
         const theme = part.theme
         const styleOf = (role: StyleInput) =>
           part.props.style ? instanceStyle(role, part.props.style) : role
         const disabled = part.props.disabled === true
-        const { min, max } = bounds(part.props)
-        const value = clamp(part.state.value.get(), min, max)
-        const { label, valueText, start, width } = layout(part)
+        const gap = " ".repeat(part.spacing.gap)
+        const value = part.state.value.get()
+        const shown = part.props.format ? part.props.format(value) : String(value)
+        const label = part.props.label ? part.props.label + gap : ""
+        const valueText = part.props.showValue === false ? "" : gap + shown
         const { x, y } = part.rect
-        const restStyle = styleOf(disabled ? theme.disabled : theme.muted)
-        text(part.frame, x, y, label, restStyle, part.rect)
-        if (width > 0) {
-          const fraction = max > min ? (value - min) / (max - min) : 0
-          const knob = Math.min(width - 1, Math.max(0, Math.round(fraction * (width - 1))))
-          const filledStyle = styleOf(disabled ? theme.disabled : theme.primary)
-          const knobStyle = styleOf(
-            disabled
-              ? theme.disabled
-              : part.focused
-                ? mergeStyles(theme.primary, theme.highlight)
-                : theme.primary,
-          )
-          let at = start
-          if (knob > 0) {
-            at = text(part.frame, at, y, FILLED.repeat(knob), filledStyle, part.rect)
-          }
-          at = text(part.frame, at, y, KNOB, knobStyle, part.rect)
-          text(part.frame, at, y, EMPTY.repeat(Math.max(0, width - knob - 1)), restStyle, part.rect)
+        const columns = Math.max(0, part.rect.columns)
+        const labelWidth = Math.min(widthOf(label), columns)
+        const valueWidth = Math.min(widthOf(valueText), Math.max(0, columns - labelWidth))
+        text(part.frame, x, y, label, styleOf(disabled ? theme.disabled : theme.muted), part.rect)
+        // In a rect with no rows there is no track to draw or to click.
+        if (part.rect.rows > 0) {
+          Track(part, { x: x + labelWidth, y, columns: columns - labelWidth - valueWidth, rows: 1 })
         }
         const valueStyle = styleOf(
           disabled ? theme.disabled : part.focused ? mergeStyles(NONE, theme.highlight) : NONE,
         )
-        text(
-          part.frame,
-          x + part.rect.columns - widthOf(valueText),
-          y,
-          valueText,
-          valueStyle,
-          part.rect,
-        )
+        text(part.frame, x + columns - widthOf(valueText), y, valueText, valueStyle, part.rect)
       }
-      /** The value a click at `column` sets, or null when it isn't on the track. */
-      function valueAt(part: SliderPart, column: number) {
-        const { start, width } = layout(part)
-        if (column < start || column >= start + width || width <= 0) {
-          return null
-        }
-        const { min, max, step } = bounds(part.props)
-        const fraction = width === 1 ? 0 : clamp((column - start) / (width - 1), 0, 1)
-        return snap(min + fraction * (max - min), min, max, step)
-      }
-      return { Root, Content: skippable(live, off) }
+      return { Root, Content: skippable(live, off), Track }
     },
   })
 }
@@ -272,6 +268,9 @@ const Slider: SliderComponent = {
   },
   Content(...args: Parameters<SliderComponent["Content"]>) {
     return sliderComponent().Content(...args)
+  },
+  Track(...args: Parameters<SliderComponent["Track"]>) {
+    return sliderComponent().Track(...args)
   },
 }
 

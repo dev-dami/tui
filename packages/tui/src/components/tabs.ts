@@ -1,6 +1,5 @@
 import { text } from "../app/frame.ts"
-import { instanceStyle, mergeStyles } from "../app/theme.ts"
-import type { StyleInput } from "../cells/style.ts"
+import { mergeStyles } from "../app/theme.ts"
 import {
   type ChangeDetails,
   controllable,
@@ -12,7 +11,6 @@ import type { Key } from "../terminal/keys.ts"
 import { widthOf } from "../text/text.ts"
 import type { ListboxItem } from "./listbox.ts"
 
-const NONE: StyleInput = {}
 const NO_ITEMS: readonly ListboxItem[] = []
 
 /** @experimental */
@@ -102,60 +100,46 @@ function createTabs() {
       },
     }),
     slots: (slot, Root) => {
+      const Item = slot("item", {
+        style: (item) => {
+          const theme = item.theme
+          const open = item.api.value() === item.value
+          const chosen = open ? theme.active : theme.muted
+          if (item.props.disabled === true) {
+            return mergeStyles(chosen, theme.disabled)
+          }
+          return open && item.focusWithin ? mergeStyles(chosen, theme.highlight) : chosen
+        },
+        press: (item, key) => {
+          if (item.props.disabled !== true) {
+            item.api.open(item.value, key)
+          }
+        },
+        draw: (item) => {
+          const pad = " ".repeat(item.spacing.padding)
+          text(item.frame, item.rect.x, item.rect.y, pad + item.label + pad, item.style, item.rect)
+        },
+      })
       const List = slot("list", {
         focusable: true,
         keys: (key, list) => list.api.move(key),
-        mouse: (key, list) => {
-          const mouse = key.mouse
-          if (mouse?.action !== "press" || mouse.button !== "left" || mouse.y !== list.rect.y) {
-            return false
-          }
-          const right = list.rect.x + list.rect.columns
-          let column = list.rect.x
-          for (const item of list.api.items()) {
-            const width = widthOf(` ${item.label || item.value} `)
-            if (column + width > right) {
-              break
-            }
-            if (mouse.x >= column && mouse.x < column + width) {
-              list.api.open(item.value, key)
-              return true
-            }
-            column += width
-          }
-          return false
-        },
         draw: (list) => {
-          const theme = list.theme
-          const instance = list.props.style ?? NONE
-          const open = list.api.value()
           const { x, y, columns } = list.rect
           const right = x + columns
           let column = x
-          for (const item of list.api.items()) {
-            const label = ` ${item.label || item.value} `
-            if (column + widthOf(label) > right) {
+          // In a rect with no rows there are no tabs to draw or to click.
+          const items = list.rect.rows > 0 ? list.api.items() : []
+          for (const item of items) {
+            const width = widthOf(item.label || item.value) + list.spacing.padding * 2
+            if (column + width > right) {
               break
             }
-            const chosen = item.value === open ? theme.selected : theme.muted
-            const highlighted =
-              list.props.disabled === true
-                ? mergeStyles(chosen, theme.disabled)
-                : item.value === open && list.focused
-                  ? mergeStyles(chosen, theme.highlight)
-                  : chosen
-            column = text(
-              list.frame,
-              column,
-              y,
-              label,
-              instanceStyle(highlighted, instance),
-              list.rect,
-            )
+            Item(list, { x: column, y, columns: width, rows: 1 }, null, item)
+            column += width
           }
         },
       })
-      return { Root, List }
+      return { Root, List, Item }
     },
   })
 }
@@ -179,6 +163,9 @@ const Tabs: TabsComponent = {
   },
   List(...args: Parameters<TabsComponent["List"]>) {
     return tabsComponent().List(...args)
+  },
+  Item(...args: Parameters<TabsComponent["Item"]>) {
+    return tabsComponent().Item(...args)
   },
 }
 

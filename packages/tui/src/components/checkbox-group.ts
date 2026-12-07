@@ -170,27 +170,54 @@ function createCheckboxGroup() {
       },
     }),
     slots: (slot, Root) => {
+      const Item = slot("item", {
+        style: (item) => {
+          const theme = item.theme
+          const chosen = item.api.checked(item.value) ? theme.selected : NONE
+          if (item.props.disabled === true) {
+            return mergeStyles(chosen, theme.disabled)
+          }
+          return item.api.current() === item.value && item.focusWithin
+            ? mergeStyles(chosen, theme.highlight)
+            : chosen
+        },
+        press: (item, key) => {
+          if (item.props.disabled === true) {
+            return
+          }
+          item.state.highlighted.set(item.value, key ? "item-press" : "imperative", key)
+          item.api.toggle(item.value, key)
+        },
+        draw: (item) => {
+          const theme = item.theme
+          const { x, y, columns } = item.rect
+          const on = item.api.checked(item.value)
+          const role =
+            item.props.disabled === true ? theme.disabled : on ? theme.primary : theme.muted
+          const mark = text(
+            item.frame,
+            x,
+            y,
+            (on ? item.glyphs.checked : item.glyphs.unchecked) + " ".repeat(item.spacing.gap),
+            item.props.style ? instanceStyle(role, item.props.style) : role,
+            item.rect,
+          )
+          text(
+            item.frame,
+            mark,
+            y,
+            truncate(item.label, Math.max(0, x + columns - mark)),
+            item.style,
+            item.rect,
+          )
+        },
+      })
       const Content = slot("content", {
         focusable: true,
         keys: (key, content) => content.api.navigate(key),
-        mouse: (key, content) => {
-          const mouse = key.mouse
-          if (mouse?.action !== "press" || mouse.button !== "left") {
-            return false
-          }
-          const item = content.api.items()[content.state.offset + mouse.y - content.rect.y]
-          if (!item) {
-            return false
-          }
-          content.state.highlighted.set(item.value, "item-press", key)
-          content.api.toggle(item.value, key)
-          return true
-        },
         draw: (content) => {
           const items = content.api.items()
           const at = content.api.current()
-          const theme = content.theme
-          const instance = content.props.style ?? NONE
           const index = Math.max(
             0,
             items.findIndex((item) => item.value === at),
@@ -199,33 +226,11 @@ function createCheckboxGroup() {
           const offset = scrollIntoView(content.state.offset, index, rows, items.length)
           content.state.offset = offset
           for (let row = 0; row < rows && offset + row < items.length; row++) {
-            const item = items[offset + row]
-            if (!item) {
-              continue
-            }
-            const on = content.api.checked(item.value)
-            const chosen = on ? theme.selected : NONE
-            const disabled = content.props.disabled === true
-            const highlighted = disabled
-              ? mergeStyles(chosen, theme.disabled)
-              : item.value === at && content.focused
-                ? mergeStyles(chosen, theme.highlight)
-                : chosen
-            const style = instanceStyle(highlighted, instance)
-            const mark = text(
-              content.frame,
-              x,
-              y + row,
-              on ? "◼ " : "◻ ",
-              instanceStyle(disabled ? theme.disabled : on ? theme.primary : theme.muted, instance),
-              content.rect,
-            )
-            const label = truncate(item.label || item.value, Math.max(0, x + columns - mark))
-            text(content.frame, mark, y + row, label, style, content.rect)
+            Item(content, { x, y: y + row, columns, rows: 1 }, null, items[offset + row])
           }
         },
       })
-      return { Root, Content }
+      return { Root, Content, Item }
     },
   })
 }
@@ -249,6 +254,9 @@ const CheckboxGroup: CheckboxGroupComponent = {
   },
   Content(...args: Parameters<CheckboxGroupComponent["Content"]>) {
     return checkboxGroupComponent().Content(...args)
+  },
+  Item(...args: Parameters<CheckboxGroupComponent["Item"]>) {
+    return checkboxGroupComponent().Item(...args)
   },
 }
 

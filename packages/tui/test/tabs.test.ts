@@ -34,7 +34,7 @@ test("tabs open with Left, Right, Home and End, and the view draws the open one"
   assert.deepEqual(opened, ["files", "logs", "chat"])
   // The open tab takes the highlight while the list has the focus; the others are muted.
   const { cells, styles } = app.frame
-  assert.equal(cells.styles[1], styles.style({ bold: true, inverse: true }))
+  assert.equal(cells.styles[1], styles.style({ fg: 6, bold: true, underline: true, inverse: true }))
   assert.equal(cells.styles[8], styles.style({ dim: true }))
 })
 

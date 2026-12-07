@@ -73,11 +73,12 @@ interface TableProps extends RootProps {
 const NONE: StyleInput = {}
 const NO_COLUMNS: readonly TableColumn[] = []
 const NO_ROWS: readonly TableRow[] = []
+const NO_ROW: TableRow = { value: "", cells: [] }
 const NO_VALUES: readonly string[] = []
 
-/** The columns' widths in `columns` cells, a cell apart. */
-function widthsOf(given: readonly TableColumn[], columns: number) {
-  const gaps = Math.max(0, given.length - 1)
+/** The columns' widths in `columns` cells, `gap` cells apart. */
+function widthsOf(given: readonly TableColumn[], columns: number, gap: number) {
+  const gaps = Math.max(0, given.length - 1) * gap
   let fixed = 0
   let shared = 0
   for (const column of given) {
@@ -147,6 +148,8 @@ function createTable() {
       shownRows: -1,
       /** Whether the next draw scrolls the highlight into view, even when it didn't move. */
       reveal: false,
+      /** The row `Content` is drawing, so its `Item` finds its cells without a search. */
+      drawing: NO_ROW,
     }),
     api: (context, state) => {
       const navigation = createListNavigation({ loop: context.props().loop ?? true })
@@ -350,22 +353,48 @@ function createTable() {
       },
     }),
     slots: (slot, Root) => {
+      type TablePart = Parameters<Parameters<typeof Root>[2]>[0]
+      /** A row's cells as one line, each fit to its column. */
+      function lineOf(part: TablePart, cells: readonly string[], room: number) {
+        const columns = part.api.columns()
+        const widths = widthsOf(columns, room, part.spacing.columnGap)
+        return columns
+          .map((column, index) =>
+            fit(cells[index] ?? "", widths[index] ?? 0, column.align ?? "left"),
+          )
+          .join(" ".repeat(part.spacing.columnGap))
+      }
+      const Item = slot("item", {
+        style: (item) => {
+          const theme = item.theme
+          const selected = item.api.isSelected(item.value) ? theme.selected : NONE
+          if (item.props.disabled === true) {
+            return mergeStyles(selected, theme.disabled)
+          }
+          return item.api.current() === item.value && item.focusWithin
+            ? mergeStyles(selected, theme.highlight)
+            : selected
+        },
+        press: (item, key) => {
+          if (item.props.disabled !== true) {
+            item.api.pick(item.value, key)
+          }
+        },
+        draw: (item) => {
+          const drawing = item.state.drawing
+          const row =
+            drawing.value === item.value
+              ? drawing
+              : item.api.rows().find((candidate) => candidate.value === item.value)
+          const { x, y, columns } = item.rect
+          const drawn = lineOf(item, row?.cells ?? [], columns)
+          const padding = " ".repeat(Math.max(0, columns - widthOf(drawn)))
+          text(item.frame, x, y, drawn + padding, item.style, item.rect)
+        },
+      })
       const Content = slot("content", {
         focusable: true,
         keys: (key, content) => content.api.navigate(key),
-        mouse: (key, content) => {
-          const mouse = key.mouse
-          if (mouse?.action !== "press" || mouse.button !== "left") {
-            return false
-          }
-          // The header is the first row.
-          const row = content.api.rows()[content.state.offset + mouse.y - content.rect.y - 1]
-          if (!row || mouse.y === content.rect.y) {
-            return false
-          }
-          content.api.pick(row.value, key)
-          return true
-        },
         wheel: (key, content) => {
           if (content.props.wheelAsArrows) {
             const arrow = wheelKey(key)
@@ -395,23 +424,18 @@ function createTable() {
           const columns = content.api.columns()
           const rows = content.api.rows()
           const { x, y, columns: room, rows: height } = content.rect
-          const widths = widthsOf(columns, room)
-          const line = (cells: readonly string[]) =>
-            columns
-              .map((column, index) =>
-                fit(cells[index] ?? "", widths[index] ?? 0, column.align ?? "left"),
-              )
-              .join(" ")
           text(
             content.frame,
             x,
             y,
-            line(columns.map((column) => column.label)),
+            lineOf(
+              content,
+              columns.map((column) => column.label),
+              room,
+            ),
             instanceStyle(mergeStyles(theme.heading, theme.muted), instance),
             content.rect,
           )
-          const at = content.api.current()
-          const disabled = content.props.disabled === true
           const index = Math.max(0, content.api.index())
           const visible = Math.max(0, height - 1)
           // Content changes keep the row the anchor names; the view still follows the highlight
@@ -441,20 +465,16 @@ function createTable() {
             if (!item) {
               continue
             }
-            const base = content.api.isSelected(item.value) ? theme.selected : NONE
-            const role = disabled
-              ? mergeStyles(base, theme.disabled)
-              : item.value === at && content.focused
-                ? mergeStyles(base, theme.highlight)
-                : base
-            const style = instanceStyle(role, instance)
-            const drawn = line(item.cells)
-            const padding = " ".repeat(Math.max(0, room - widthOf(drawn)))
-            text(content.frame, x, y + 1 + row, drawn + padding, style, content.rect)
+            content.state.drawing = item
+            Item(content, { x, y: y + 1 + row, columns: room, rows: 1 }, null, {
+              value: item.value,
+              label: item.cells[0] ?? "",
+            })
           }
+          content.state.drawing = NO_ROW
         },
       })
-      return { Root, Content }
+      return { Root, Content, Item }
     },
   })
 }
@@ -479,6 +499,9 @@ const Table: TableComponent = {
   },
   Content(...args: Parameters<TableComponent["Content"]>) {
     return tableComponent().Content(...args)
+  },
+  Item(...args: Parameters<TableComponent["Item"]>) {
+    return tableComponent().Item(...args)
   },
 }
 

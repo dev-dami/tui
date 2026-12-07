@@ -1,0 +1,419 @@
+---
+title: Customizing Components
+description: Change how any component looks, from one color to a layout of your own, and keep its keys, focus, and clicks.
+type: guide
+---
+
+A component carries the behavior: its keys, focus, selection, scrolling, clicks, and what an agent sees. How it looks is yours to change, and every component changes the same four ways, from the lightest to the most thorough.
+
+| What to change        | How                                | For the whole app     | For one instance |
+| --------------------- | ---------------------------------- | --------------------- | ---------------- |
+| Colors and attributes | Theme roles, such as `highlight`   | `runApp({ theme })`   | `theme`, `style` |
+| Characters            | Glyphs, such as `checked`          | `runApp({ glyphs })`  | `glyphs`         |
+| Cells between parts   | Spacing, such as `gap`             | `runApp({ spacing })` | `spacing`        |
+| Layout and content    | A body that draws the parts itself |                       | A part's body    |
+
+The first three are tables of names. An app gives the names it changes, an instance gives the names it changes over the app's, and everything else keeps its default. They are described in [Components](/docs/concepts/components#theme).
+
+A body is a function given to a part in place of its own drawing. Inside it, the app draws what it wants, and draws each item with the component's item part: `Item` for a `Listbox`, `CheckboxGroup`, `RadioGroup`, `Select`, `Tabs`, `Table`, and `Tree`, and `Track` for a `Slider`. An item part takes any rect, so items can be two rows tall, side by side, or in a grid. A click in that rect acts on that item, and the body gets the style the component would have drawn it in, with the selection, the highlight, and the disabled state already in it, as `item.style`. The keys work as before, since they never depended on the layout.
+
+The examples below each change one component. None of them handles a key or a click.
+
+## Listbox
+
+A body draws each person on two rows. `item.style` carries the highlight and the selection; the second row is drawn muted.
+
+```ts
+import { Listbox, runApp, text } from "tui"
+
+const people = [
+  { value: "ada", label: "Ada", role: "Compilers" },
+  { value: "lin", label: "Lin", role: "Design" },
+]
+
+runApp({
+  mouse: true,
+  view: (frame) => {
+    Listbox.Root(frame, { id: "people", items: people, theme: { highlight: { bg: 8 } } }, (root) =>
+      Listbox.Content(root, frame.rect, (content) => {
+        people.forEach((person, index) => {
+          // Two rows for each item: the item keeps its click and its style.
+          const rect = { x: 0, y: index * 2, columns: content.rect.columns, rows: 2 }
+          Listbox.Item(
+            content,
+            rect,
+            (item) => {
+              text(item.frame, 1, rect.y, item.label, item.style, rect)
+              text(item.frame, 1, rect.y + 1, person.role, item.theme.muted, rect)
+            },
+            person,
+          )
+        })
+      }),
+    )
+  },
+})
+```
+
+## CheckboxGroup
+
+Other marks, a wider gap, and a green check, with no body.
+
+```ts
+import { CheckboxGroup, runApp } from "tui"
+
+const toppings = [
+  { value: "basil", label: "Basil" },
+  { value: "olives", label: "Olives" },
+]
+
+runApp({
+  view: (frame) => {
+    CheckboxGroup.Root(
+      frame,
+      {
+        id: "toppings",
+        items: toppings,
+        glyphs: { checked: "✓", unchecked: "·" },
+        spacing: { gap: 2 },
+        theme: { primary: { fg: 2 } },
+      },
+      (root) => CheckboxGroup.Content(root, frame.rect),
+    )
+  },
+})
+```
+
+## RadioGroup
+
+The choices side by side. Each `Item` is ten cells wide and takes its own click.
+
+```ts
+import { RadioGroup, runApp, text } from "tui"
+
+const sizes = [
+  { value: "s", label: "Small" },
+  { value: "m", label: "Medium" },
+  { value: "l", label: "Large" },
+]
+
+runApp({
+  mouse: true,
+  view: (frame) => {
+    RadioGroup.Root(frame, { id: "size", items: sizes, defaultValue: "m" }, (root) =>
+      RadioGroup.Content(root, frame.rect, (content) => {
+        // Side by side, ten cells each: a click on one chooses it.
+        sizes.forEach((size, index) => {
+          const rect = { x: index * 10, y: 0, columns: 10, rows: 1 }
+          RadioGroup.Item(
+            content,
+            rect,
+            (item) => text(item.frame, rect.x, 0, ` ${item.label} `, item.style, rect),
+            size,
+          )
+        })
+      }),
+    )
+  },
+})
+```
+
+## Tabs
+
+Tabs down the side instead of across the top. `item.api.value()` is the open tab.
+
+```ts
+import { runApp, Tabs, text } from "tui"
+
+const pages = [
+  { value: "files", label: "Files" },
+  { value: "search", label: "Search" },
+]
+
+runApp({
+  mouse: true,
+  view: (frame) => {
+    Tabs.Root(frame, { id: "pages", items: pages }, (root) =>
+      Tabs.List(root, { x: 0, y: 0, columns: 12, rows: pages.length }, (list) => {
+        // A column of tabs down the side, with a bar beside the open one.
+        pages.forEach((page, index) => {
+          const rect = { x: 0, y: index, columns: 12, rows: 1 }
+          Tabs.Item(
+            list,
+            rect,
+            (item) => {
+              const bar = item.api.value() === item.value ? "▌" : " "
+              text(item.frame, 0, index, `${bar} ${item.label}`, item.style, rect)
+            },
+            page,
+          )
+        })
+      }),
+    )
+  },
+})
+```
+
+## Table
+
+Wider gaps between columns, and other roles for the header and the highlighted row.
+
+```ts
+import { runApp, Table } from "tui"
+
+const columns = [{ label: "Name" }, { label: "Size", width: 8, align: "right" as const }]
+
+const rows = [
+  { value: "app", cells: ["app.ts", "12 kB"] },
+  { value: "theme", cells: ["theme.ts", "3 kB"] },
+]
+
+runApp({
+  view: (frame) => {
+    Table.Root(
+      frame,
+      {
+        id: "files",
+        columns,
+        rows,
+        spacing: { columnGap: 3 },
+        theme: { heading: { fg: 4, bold: true }, highlight: { bg: 8 } },
+      },
+      (root) => Table.Content(root, frame.rect),
+    )
+  },
+})
+```
+
+## Tree
+
+Other markers and a deeper indent. A click on a marker still folds its branch, wherever the indent puts it.
+
+```ts
+import { runApp, Tree } from "tui"
+
+const files = [
+  { value: "src", label: "src", children: [{ value: "app", label: "app.ts" }] },
+  { value: "docs", label: "docs", children: [{ value: "guide", label: "guide.md" }] },
+]
+
+runApp({
+  view: (frame) => {
+    Tree.Root(
+      frame,
+      {
+        id: "files",
+        items: files,
+        defaultExpanded: ["src"],
+        glyphs: { expanded: "−", collapsed: "+" },
+        spacing: { indent: 3 },
+      },
+      (root) => Tree.Content(root, frame.rect),
+    )
+  },
+})
+```
+
+## Select
+
+Other arrows and a check beside the chosen item.
+
+```ts
+import { runApp, Select } from "tui"
+
+const regions = [
+  { value: "iad", label: "Washington" },
+  { value: "fra", label: "Frankfurt" },
+]
+
+runApp({
+  view: (frame) => {
+    Select.Root(
+      frame,
+      {
+        id: "region",
+        label: "Region",
+        items: regions,
+        placeholder: "Pick one",
+        glyphs: { selectOpen: "↑", selectClosed: "↓", selected: "✓" },
+        theme: { muted: { fg: 8 } },
+      },
+      (root) => Select.Content(root, frame.rect),
+    )
+  },
+})
+```
+
+## Button
+
+A filled button with no brackets: the glyphs are empty and the padding is wider.
+
+```ts
+import { Button, runApp } from "tui"
+
+runApp({
+  view: (frame) => {
+    Button.Root(
+      frame,
+      {
+        id: "save",
+        label: "Save",
+        glyphs: { buttonStart: "", buttonEnd: "" },
+        spacing: { padding: 2 },
+        theme: { primary: { fg: 0, bg: 4 }, highlight: { fg: 0, bg: 6, bold: true } },
+      },
+      (root) => Button.Content(root, { x: 1, y: 1, columns: 8, rows: 1 }),
+    )
+  },
+})
+```
+
+## Switch
+
+A switch drawn as a track with a knob at either end.
+
+```ts
+import { runApp, Switch } from "tui"
+
+runApp({
+  view: (frame) => {
+    Switch.Root(
+      frame,
+      {
+        id: "wrap",
+        label: "Wrap lines",
+        glyphs: { switchOn: "━━●", switchOff: "●──" },
+        theme: { selected: { fg: 2 } },
+      },
+      (root) => Switch.Content(root, frame.rect),
+    )
+  },
+})
+```
+
+## Slider
+
+The value above the track. `Track` draws the track alone, and a click or drag on it sets the value.
+
+```ts
+import { runApp, Slider, text } from "tui"
+
+runApp({
+  mouse: true,
+  view: (frame) => {
+    Slider.Root(frame, { id: "volume", defaultValue: 40, glyphs: { sliderKnob: "◆" } }, (root) =>
+      Slider.Content(root, { x: 0, y: 0, columns: 30, rows: 2 }, (content) => {
+        // The value above the track: the track keeps its clicks and drags.
+        text(content.frame, 0, 0, `Volume ${content.api.value()}%`, content.theme.muted)
+        Slider.Track(content, { x: 0, y: 1, columns: 30, rows: 1 })
+      }),
+    )
+  },
+})
+```
+
+## Input
+
+A prompt drawn by the app beside the field, and an italic placeholder.
+
+```ts
+import { Input, runApp, text } from "tui"
+
+runApp({
+  view: (frame) => {
+    text(frame, 0, 0, "› ", frame.theme.primary)
+    Input.Root(
+      frame,
+      { id: "query", placeholder: "Search", theme: { muted: { fg: 8, italic: true } } },
+      (root) => Input.Field(root, { x: 2, y: 0, columns: frame.rect.columns - 2, rows: 1 }),
+    )
+  },
+})
+```
+
+## Textarea
+
+A field on a raised surface, from the instance's `style`.
+
+```ts
+import { runApp, Textarea } from "tui"
+
+runApp({
+  view: (frame) => {
+    Textarea.Root(
+      frame,
+      { id: "note", placeholder: "Write a note", style: { bg: 8 }, theme: { muted: { fg: 7 } } },
+      (root) => Textarea.Field(root, { x: 1, y: 1, columns: 40, rows: 4 }),
+    )
+  },
+})
+```
+
+## Dialog
+
+A double border in the destructive color. A `border` of `"none"` draws no box at all.
+
+```ts
+import { center, Dialog, runApp, text } from "tui"
+
+runApp({
+  view: (frame) => {
+    Dialog.Root(
+      frame,
+      {
+        id: "confirm",
+        defaultOpen: true,
+        title: "Delete 3 files?",
+        glyphs: { border: "double" },
+        theme: { border: { fg: 1 }, heading: { fg: 1, bold: true } },
+      },
+      (root) =>
+        Dialog.Content(root, center(frame.rect, 36, 5), (content) => {
+          text(content.frame, content.rect.x + 1, content.rect.y + 1, "This can't be undone.")
+        }),
+    )
+  },
+})
+```
+
+## ScrollArea
+
+A block bar. `scrollbar: false` leaves the bar out and gives the content every column.
+
+```ts
+import { runApp, ScrollArea } from "tui"
+
+const lines = Array.from({ length: 200 }, (_, index) => `line ${index + 1}`)
+
+runApp({
+  view: (frame) => {
+    ScrollArea.Root(
+      frame,
+      {
+        id: "log",
+        lines,
+        glyphs: { scrollThumb: "█", scrollTrack: "░" },
+        theme: { muted: { fg: 8 } },
+      },
+      (root) => ScrollArea.Viewport(root, frame.rect),
+    )
+  },
+})
+```
+
+## Terminals without the default glyphs
+
+`asciiGlyphs` is a full set in plain ASCII, for a console or a font where the default characters do not draw. Pass it to `runApp` and every component uses it.
+
+```ts
+import { asciiGlyphs, runApp, Switch } from "tui"
+
+runApp({
+  glyphs: process.env.TERM === "linux" ? asciiGlyphs : {},
+  view: (frame) => {
+    Switch.Root(frame, { id: "wrap", label: "Wrap lines" }, (root) =>
+      Switch.Content(root, frame.rect),
+    )
+  },
+})
+```

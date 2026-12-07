@@ -2,7 +2,7 @@ import { text } from "../app/frame.ts"
 import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import { definePrimitive, type PrimitiveContext, type RootProps } from "../primitive/primitive.ts"
 import type { Key } from "../terminal/keys.ts"
-import { truncate } from "../text/text.ts"
+import { truncate, widthOf } from "../text/text.ts"
 import { pressesKey, skippable } from "./control.ts"
 
 type ButtonState = Record<string, never>
@@ -67,7 +67,18 @@ function createButton() {
       type ButtonPart = Parameters<typeof live>[0]
       function drawButton(part: ButtonPart) {
         const theme = part.theme
-        const label = truncate(part.props.label ?? "", Math.max(0, part.rect.columns - 4))
+        const { buttonStart, buttonEnd } = part.glyphs
+        const pad = " ".repeat(part.spacing.padding)
+        const label = truncate(
+          part.props.label ?? "",
+          Math.max(
+            0,
+            part.rect.columns -
+              widthOf(buttonStart) -
+              widthOf(buttonEnd) -
+              part.spacing.padding * 2,
+          ),
+        )
         const base =
           part.props.disabled === true
             ? theme.disabled
@@ -75,7 +86,14 @@ function createButton() {
               ? mergeStyles(theme.primary, theme.highlight)
               : theme.primary
         const style = part.props.style ? instanceStyle(base, part.props.style) : base
-        text(part.frame, part.rect.x, part.rect.y, `[ ${label} ]`, style, part.rect)
+        text(
+          part.frame,
+          part.rect.x,
+          part.rect.y,
+          buttonStart + pad + label + pad + buttonEnd,
+          style,
+          part.rect,
+        )
       }
       return { Root, Content: skippable(live, off) }
     },

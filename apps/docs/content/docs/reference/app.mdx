@@ -43,6 +43,8 @@ runApp({
 | `input`         | `TerminalInput`                                 | Where keys come from. `process.stdin` by default.                                                                                               |
 | `colors`        | `ColorDepth`                                    | Colors to draw in. Read from the environment by default.                                                                                        |
 | `theme`         | `Theme`                                         | The styles components draw with. `defaultTheme` when it is not given.                                                                           |
+| `glyphs`        | `Partial<Glyphs>`                               | The characters components draw with, over `defaultGlyphs`.                                                                                      |
+| `spacing`       | `Partial<Spacing>`                              | The cells components leave between their parts, over `defaultSpacing`.                                                                          |
 | `rows`          | `number`                                        | Draws inline in this many rows below the cursor, instead of on the alternate screen.                                                            |
 | `fps`           | `number`                                        | Draws this many frames a second. Without it, the app draws only when something changes.                                                         |
 | `heldKeys`      | `boolean`                                       | Tracks which keys are down for `frame.held`.                                                                                                    |
@@ -119,6 +121,8 @@ Each `input` is one read from the terminal: a key that types or acts draws befor
 | `cells`     | `Cells`                     | The screen as typed arrays.                                              |
 | `styles`    | `Styles`                    | The app's style table.                                                   |
 | `theme`     | `Theme`                     | The app's theme.                                                         |
+| `glyphs`    | `Glyphs`                    | The app's glyphs.                                                        |
+| `spacing`   | `Spacing`                   | The app's spacing.                                                       |
 | `rect`      | `Rect`                      | The whole screen.                                                        |
 | `cellSize`  | `{ width, height } \| null` | One cell's size in device pixels, as the terminal reports it.            |
 | `pixelSize` | `{ width, height } \| null` | The screen's size in device pixels, or `null` when unknown.              |
@@ -136,6 +140,14 @@ Each `input` is one read from the terminal: a key that types or acts draws befor
 ## Theme
 
 A `Theme` maps roles to styles: `primary`, `success`, `destructive`, `muted`, `highlight`, `selected`, `code`, `link`, `heading`, `border`, `match`, and the state roles `disabled`, `hover`, `active`, `warning`, `info`, `selection`, and `focusBorder`. `defaultTheme` uses the terminal's palette. A component's `theme` prop overrides roles for that instance. `mergeStyles(under, over)` puts one style over another, each of `over`'s settings replacing `under`'s; `mergeThemes(theme, over)` does the same role by role.
+
+## Glyphs
+
+`Glyphs` names the characters components draw with: `checked` and `unchecked`, `radioOn` and `radioOff`, `switchOn` and `switchOff`, `expanded` and `collapsed`, `selectOpen` and `selectClosed`, `selected`, `check`, `sliderFilled`, `sliderEmpty` and `sliderKnob`, `scrollThumb` and `scrollTrack`, `buttonStart` and `buttonEnd`, and `border`, one of `rounded`, `single`, `double`, `heavy`, `ascii`, or `none`. `defaultGlyphs` is the set they use when given none, `asciiGlyphs` is a set in plain ASCII, and `classicGlyphs` is the earlier set. `classic` is that whole look, `{ theme, glyphs, spacing }`, to spread into `runApp`'s options; its theme is `classicTheme`. A component's `glyphs` prop replaces the ones it names for that instance. `mergeGlyphs(glyphs, over)` puts one set over another.
+
+## Spacing
+
+`Spacing` names the cells components leave between their parts: `gap` between a mark and its label, `padding` either side of a button's label, a tab's, and a list row's, `indent` for each level of a tree, and `columnGap` between a table's columns. `defaultSpacing` is `{ gap: 1, padding: 1, indent: 2, columnGap: 1 }`. A component's `spacing` prop replaces the ones it names for that instance. `mergeSpacing(spacing, over)` puts one over another, as whole cells from 0 up.
 
 ## Rect helpers
 

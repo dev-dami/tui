@@ -189,14 +189,14 @@ test("a switch toggles with Space, Enter and a click, and stays controlled when 
       )
     },
   })
-  assert.deepEqual(app.screen(), ["[ ] Dark", "[ ] Mute"])
+  assert.deepEqual(app.screen(), ["○── Dark", "○── Mute"])
   app.press("space")
   app.press("enter")
   assert.deepEqual(changes, [true, false])
-  assert.deepEqual(app.screen(), ["[ ] Dark", "[ ] Mute"])
+  assert.deepEqual(app.screen(), ["○── Dark", "○── Mute"])
   app.click(1, 0)
   assert.deepEqual(changes, [true, false, true])
-  assert.deepEqual(app.screen(), ["[●] Dark", "[ ] Mute"])
+  assert.deepEqual(app.screen(), ["━━● Dark", "○── Mute"])
 })
 
 test("a disabled switch draws muted and ignores keys", () => {
@@ -218,7 +218,7 @@ test("a disabled switch draws muted and ignores keys", () => {
   })
   app.press("space")
   assert.deepEqual(changes, [])
-  assert.deepEqual(app.screen(), ["[ ] Dark"])
+  assert.deepEqual(app.screen(), ["○── Dark"])
   assert.equal(app.cell(1, 0).dim, true)
 })
 
@@ -404,13 +404,13 @@ test("a select opens below its field, moves, chooses and closes", () => {
         (root) => Select.Content(root, frame.rect),
       ),
   })
-  assert.deepEqual(app.screen(), ["Fruit: Pick one ▸", "", "", ""])
+  assert.deepEqual(app.screen(), ["Fruit: Pick one ▾", "", "", ""])
   app.press("enter")
-  assert.deepEqual(app.screen(), ["Fruit: Pick one ▾", "  Apple", "  Banana", "  Cherry"])
+  assert.deepEqual(app.screen(), ["Fruit: Pick one ▴", "  Apple", "  Banana", "  Cherry"])
   app.press("down")
   app.press("down")
   app.press("enter")
-  assert.deepEqual(app.screen(), ["Fruit: Cherry ▸", "", "", ""])
+  assert.deepEqual(app.screen(), ["Fruit: Cherry ▾", "", "", ""])
   assert.deepEqual(changes, ["cherry item-press"])
 })
 
@@ -433,14 +433,14 @@ test("Escape closes a select without choosing, and a click chooses a row", () =>
       ),
   })
   app.press("enter")
-  assert.equal(app.screen()[2], "● Banana")
+  assert.equal(app.screen()[2], "✓ Banana")
   app.press("escape")
   assert.deepEqual(changes, [])
   app.click(2, 0)
-  assert.equal(app.screen()[0], "Banana ▾")
+  assert.equal(app.screen()[0], "Banana ▴")
   app.click(2, 3)
   assert.deepEqual(changes, ["cherry"])
-  assert.equal(app.screen()[0], "Cherry ▸")
+  assert.equal(app.screen()[0], "Cherry ▾")
 })
 
 test("a controlled select reports opening and choosing while the owner decides", () => {
@@ -465,11 +465,11 @@ test("a controlled select reports opening and choosing while the owner decides",
   })
   app.press("enter")
   assert.deepEqual(opens, [true])
-  assert.deepEqual(app.screen(), ["Apple ▸", "", "", ""])
+  assert.deepEqual(app.screen(), ["Apple ▾", "", "", ""])
   app.press("down")
   app.press("enter")
   assert.deepEqual(changes, [])
-  assert.deepEqual(app.screen(), ["Apple ▸", "", "", ""])
+  assert.deepEqual(app.screen(), ["Apple ▾", "", "", ""])
 })
 
 test("a disabled select is skipped and does not open", () => {
@@ -487,7 +487,7 @@ test("a disabled select is skipped and does not open", () => {
   })
   assert.equal(app.focused(), "next/content")
   app.press("enter")
-  assert.deepEqual(app.screen(), ["Pick one ▸", "", "", "[ Next ]"])
+  assert.deepEqual(app.screen(), ["Pick one ▾", "", "", "[ Next ]"])
   assert.equal(app.cell(1, 0).dim, true)
 })
 
@@ -506,7 +506,7 @@ test("a select scrolls its list to keep the highlight in view", () => {
   })
   app.press("enter")
   app.press("end")
-  assert.deepEqual(app.screen(), ["Item 0 ▾", "  Item 7", "  Item 8", "  Item 9"])
+  assert.deepEqual(app.screen(), ["Item 0 ▴", "  Item 7", "  Item 8", "  Item 9"])
 })
 
 test("an agent opens and chooses in a select", () => {

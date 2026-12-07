@@ -55,6 +55,33 @@ const defaultTheme: Theme = {
   success: { fg: 2, bold: true },
   destructive: { fg: 1, bold: true },
   muted: { dim: true },
+  // Inverse, so the text takes the terminal's own background: readable on light and dark.
+  highlight: { fg: 6, inverse: true },
+  selected: { bold: true },
+  code: { fg: 3 },
+  link: { fg: 4, underline: true },
+  heading: { bold: true },
+  border: {},
+  match: { fg: 0, bg: 3 },
+  disabled: { dim: true },
+  hover: { underline: true },
+  active: { fg: 6, bold: true, underline: true },
+  warning: { fg: 3, bold: true },
+  info: { fg: 4 },
+  selection: { bg: 8 },
+  focusBorder: { fg: 6, bold: true },
+}
+
+/**
+ * The theme apps drew with before this look: an inverse highlight and a bold open tab. Pass it as
+ * `theme`, or the whole look with `classic`.
+ * @experimental
+ */
+const classicTheme: Theme = {
+  primary: { fg: 6, bold: true },
+  success: { fg: 2, bold: true },
+  destructive: { fg: 1, bold: true },
+  muted: { dim: true },
   highlight: { inverse: true },
   selected: { bold: true },
   code: { fg: 3 },
@@ -144,4 +171,4 @@ function mergeThemes(theme: Theme, over: Partial<Theme> | undefined): Theme {
   return merged ?? theme
 }
 
-export { defaultTheme, instanceStyle, mergeStyles, mergeThemes, type Theme }
+export { classicTheme, defaultTheme, instanceStyle, mergeStyles, mergeThemes, type Theme }

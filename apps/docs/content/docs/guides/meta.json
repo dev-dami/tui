@@ -2,6 +2,7 @@
   "title": "Guides",
   "pages": [
     "design",
+    "customizing",
     "motion",
     "graphics",
     "long-lists",

@@ -309,13 +309,13 @@ test("a scroll area scrolls by row, by page and to either end, with a bar", () =
     view: (frame) =>
       ScrollArea.Root(frame, { lines }, (root) => ScrollArea.Viewport(root, frame.rect)),
   })
-  assert.deepEqual(app.screen(), ["line 1   ┃", "line 2   │", "line 3   │", "line 4   │"])
+  assert.deepEqual(app.screen(), ["line 1   ┃", "line 2", "line 3", "line 4"])
   app.press("down")
   assert.equal(app.screen()[0], "line 2   ┃")
   app.press("pagedown")
-  assert.equal(app.screen()[0], "line 5   │")
+  assert.equal(app.screen()[0], "line 5")
   app.press("end")
-  assert.deepEqual(app.screen(), ["line 17  │", "line 18  │", "line 19  │", "line 20  ┃"])
+  assert.deepEqual(app.screen(), ["line 17", "line 18", "line 19", "line 20  ┃"])
   app.press("home")
   assert.equal(app.screen()[0], "line 1   ┃")
 })

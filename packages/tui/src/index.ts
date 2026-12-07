@@ -105,7 +105,16 @@ export {
   text,
 } from "./app/frame.ts"
 export { type AppAgent, type AppOptions, createTestApp, runApp, type TestCell } from "./app/app.ts"
-export { defaultTheme, mergeStyles, mergeThemes, type Theme } from "./app/theme.ts"
+export { classicTheme, defaultTheme, mergeStyles, mergeThemes, type Theme } from "./app/theme.ts"
+export {
+  asciiGlyphs,
+  classicGlyphs,
+  defaultGlyphs,
+  type Glyphs,
+  mergeGlyphs,
+} from "./app/glyphs.ts"
+export { classic } from "./app/classic.ts"
+export { defaultSpacing, mergeSpacing, type Spacing } from "./app/spacing.ts"
 export {
   type ChangeDetails,
   type ChangeSource,

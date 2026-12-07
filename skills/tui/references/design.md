@@ -89,7 +89,7 @@ runApp({
 Two defaults are worth replacing when the app has a designed palette:
 
 - `defaultTheme.primary` is palette index 6 and `defaultTheme.code` is palette index 3. Many terminals show those as cyan and yellow. Set explicit hex colors instead.
-- `defaultTheme.highlight` is `{ inverse: true }`, which fills the whole row with the terminal's foreground. A selection that changes the background and keeps the text readable is clearer: `{ bg: "#1f6feb", fg: "#ffffff" }`.
+- `defaultTheme.highlight` is `{ fg: 6, inverse: true }`, which fills the row with the terminal's cyan and draws the text in its background, so it reads on light and dark themes. An app with colors of its own sets both: `{ bg: "#1f6feb", fg: "#ffffff" }`.
 
 Do not rely on the background of selected rows alone. Keep the row's text and structure, and add a marker such as `›`.
 

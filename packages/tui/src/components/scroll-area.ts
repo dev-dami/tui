@@ -23,6 +23,8 @@ interface ScrollAreaProps extends RootProps {
   lines?: readonly string[]
   /** How many rows the content has, when a body draws it; the lines' count by default. */
   total?: number
+  /** Whether a bar on the right shows where the view is. It does unless this is false. */
+  scrollbar?: boolean
   /** The first row in view, controlled. */
   offset?: number
   defaultOffset?: number
@@ -227,7 +229,7 @@ function createScrollArea() {
           const { rect } = viewport
           const total = viewport.api.total()
           viewport.state.rows = rect.rows
-          if (total <= rect.rows || rect.columns < 2) {
+          if (total <= rect.rows || rect.columns < 2 || viewport.props.scrollbar === false) {
             return rect
           }
           const most = total - rect.rows
@@ -244,7 +246,14 @@ function createScrollArea() {
           const bar = instance ? viewport.frame.styles.style(instance) : 0
           for (let row = 0; row < rect.rows; row++) {
             const inThumb = row >= top && row < top + thumb
-            text(viewport.frame, x, rect.y + row, inThumb ? "┃" : "│", inThumb ? bar : track, rect)
+            text(
+              viewport.frame,
+              x,
+              rect.y + row,
+              inThumb ? viewport.glyphs.scrollThumb : viewport.glyphs.scrollTrack,
+              inThumb ? bar : track,
+              rect,
+            )
           }
           return { x: rect.x, y: rect.y, columns: rect.columns - 1, rows: rect.rows }
         },
