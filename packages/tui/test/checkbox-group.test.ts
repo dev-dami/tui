@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { createAgent } from "../src/agent/agent.ts"
-import { CheckboxGroup, createTestApp } from "../src/index.ts"
+import { CheckboxGroup, createTestApp, type Key } from "../src/index.ts"
 import { multiselectPrompt } from "../src/prompt/prompt.ts"
 
 const items = [
@@ -62,6 +62,98 @@ test("a multiselect prompt waits for one when it's required, and leaves the labe
   app.press("enter")
   assert.deepEqual(given, [["lint", "build"]])
   assert.deepEqual(app.screen(), ["✔ Run Lint, Build", "", "", ""])
+})
+
+type CheckboxApi = {
+  toggle: (value: string, key: Key | null) => boolean
+  submit: () => boolean
+  navigate: (key: Key) => boolean
+}
+
+const right: Key = {
+  name: "right",
+  text: "",
+  base: "right",
+  event: "press",
+  ctrl: false,
+  alt: false,
+  shift: false,
+  alone: true,
+}
+
+test("a disabled checkbox group's api takes no toggle, submit or navigation", () => {
+  const changes: (readonly string[])[] = []
+  const submitted: (readonly string[])[] = []
+  let api: CheckboxApi | undefined
+  const app = createTestApp({
+    mouse: true,
+    columns: 20,
+    rows: 3,
+    view: (frame) =>
+      CheckboxGroup.Root(
+        frame,
+        {
+          id: "steps",
+          items,
+          disabled: true,
+          onValueChange: (values) => changes.push(values),
+          onSubmit: (values) => submitted.push(values),
+        },
+        (root) => {
+          api = root.api
+          return CheckboxGroup.Content(root, frame.rect)
+        },
+      ),
+  })
+  app.click(2, 0)
+  app.press("down")
+  app.press("space")
+  app.press("enter")
+  assert.deepEqual(app.screen(), ["◻ Lint", "◻ Test", "◻ Build"])
+  assert.deepEqual(changes, [])
+  assert.deepEqual(submitted, [])
+  assert.ok(api)
+  assert.equal(api.toggle("test", null), false)
+  assert.equal(api.submit(), false)
+  assert.equal(api.navigate(right), false)
+  assert.deepEqual(changes, [])
+  assert.deepEqual(submitted, [])
+})
+
+test("an agent cannot toggle or submit a disabled checkbox group", () => {
+  const changes: (readonly string[])[] = []
+  const submitted: (readonly string[])[] = []
+  const app = createTestApp({
+    columns: 20,
+    rows: 3,
+    view: (frame) =>
+      CheckboxGroup.Root(
+        frame,
+        {
+          id: "steps",
+          items,
+          disabled: true,
+          onValueChange: (values) => changes.push(values),
+          onSubmit: (values) => submitted.push(values),
+        },
+        (root) => CheckboxGroup.Content(root, frame.rect),
+      ),
+  })
+  const agent = createAgent(app)
+  const component = agent.snapshot().components.find((entry) => entry.ref === "steps")
+  assert.equal(component?.state.disabled, true)
+  assert.equal(
+    agent.act({ steps: [{ ref: "steps", action: "toggle", args: ["test"] }] }).error,
+    "steps toggle: it is disabled",
+  )
+  assert.equal(
+    agent.act({ steps: [{ ref: "steps", action: "submit", args: [] }] }).error,
+    "steps submit: it is disabled",
+  )
+  assert.deepEqual(changes, [])
+  assert.deepEqual(submitted, [])
+  const after = agent.snapshot().components.find((entry) => entry.ref === "steps")
+  assert.deepEqual(after?.state.value, [])
 })
 
 test("an agent checks items and submits", () => {
