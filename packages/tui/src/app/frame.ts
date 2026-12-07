@@ -539,18 +539,12 @@ function inset(rect: Rect, padding: number | readonly [number, number]) {
 }
 
 /**
- * A rect of `columns` by `rows` centered in another: where a dialog goes.
+ * A rect of `columns` by `rows` centered in another: where a dialog goes. Sizes are floored and
+ * clipped to the rect, and stay at zero or above, as `align` does.
  * @experimental
  */
 function center(rect: Rect, columns: number, rows: number) {
-  const width = Math.min(columns, rect.columns)
-  const height = Math.min(rows, rect.rows)
-  return {
-    x: rect.x + Math.floor((rect.columns - width) / 2),
-    y: rect.y + Math.floor((rect.rows - height) / 2),
-    columns: width,
-    rows: height,
-  }
+  return align(rect, { width: columns, height: rows, horizontal: "center", vertical: "center" })
 }
 
 export {

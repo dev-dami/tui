@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { align, type Rect, split } from "../src/index.ts"
+import { align, center, type Rect, split } from "../src/index.ts"
 
 const rect = (columns: number, rows = 4): Rect => ({ x: 0, y: 0, columns, rows })
 
@@ -249,5 +249,28 @@ test("align on an odd gap keeps every cell inside the parent", () => {
       assert.ok(part.x >= parent.x, `${horizontal} ${width} x`)
       assert.ok(part.x + part.columns <= parent.x + parent.columns, `${horizontal} ${width} right`)
     }
+  }
+})
+
+test("center clips, floors and clamps sizes the way align does", () => {
+  const parent: Rect = { x: 2, y: 3, columns: 41, rows: 11 }
+  const cases: [number, number][] = [
+    [10, 4],
+    [100, 100],
+    [0, 0],
+    [-5, -5],
+    [NaN, NaN],
+    [10.75, 4.5],
+  ]
+  for (const [width, height] of cases) {
+    const part = center(parent, width, height)
+    assert.deepEqual(
+      part,
+      align(parent, { width, height, horizontal: "center", vertical: "center" }),
+      `${width} by ${height}`,
+    )
+    assert.ok(part.columns >= 0 && part.rows >= 0, `${width} by ${height} sizes`)
+    assert.ok(part.x >= parent.x && part.x + part.columns <= parent.x + parent.columns)
+    assert.ok(part.y >= parent.y && part.y + part.rows <= parent.y + parent.rows)
   }
 })
