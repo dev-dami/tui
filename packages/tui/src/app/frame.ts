@@ -113,7 +113,7 @@ interface Frame {
   /** @internal Whether images are drawn with the kitty graphics protocol. */
   graphics: boolean
   /** @internal What images send the terminal before the frame: their data and placements. */
-  graphicsOut: string[]
+  graphicsOut: Uint8Array[]
   /**
    * Whether the app wants the mouse captured now. It starts from the app's `mouse` option; set
    * it while drawing to switch capture after the frame. Off, the terminal takes the mouse back,

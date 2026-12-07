@@ -7,6 +7,9 @@ import {
   createTestApp,
   drawImage,
   freeImage,
+  runApp,
+  type TerminalInput,
+  type TerminalOutput,
   updateImage,
 } from "../src/index.ts"
 
@@ -177,4 +180,96 @@ test("images use the graphics protocol in kitty and Ghostty, and not inside tmux
   assert.ok(!graphicsOf({ TERM: "screen-256color" }))
   // A terminal started from Ghostty keeps its TERM_PROGRAM.
   assert.ok(!graphicsOf({ TERM: "xterm-256color", TERM_PROGRAM: "ghostty" }))
+})
+
+test("an image's bytes are its pixels in base64, padded, whatever their count", () => {
+  // 4, 8 and 12 bytes end in two pads, one and none; 3,073 pixels spill into a fourth piece.
+  for (const [width, height] of [
+    [1, 1],
+    [2, 1],
+    [3, 1],
+    [7, 439],
+  ] as const) {
+    const bytes = new Uint8Array(width * height * 4)
+    for (let index = 0; index < bytes.length; index++) {
+      bytes[index] = (index * 37 + 11) & 255
+    }
+    const image = createImage(bytes, width, height)
+    const app = createTestApp({
+      graphics: true,
+      columns: 4,
+      rows: 2,
+      view: (frame) => drawImage(frame, frame.rect, image),
+    })
+    const sent = app.graphics()
+    const data = sent
+      .split("\x1b_G")
+      .slice(1, -1)
+      .map((piece) => piece.slice(piece.indexOf(";") + 1, -2))
+    assert.equal(data.join(""), Buffer.from(bytes).toString("base64"))
+    assert.ok(data.slice(0, -1).every((piece) => piece.length === 4096))
+    assert.ok(sent.startsWith(`\x1b_Ga=t,f=32,s=${width},v=${height},i=${image.id},q=2,m=`))
+    assert.ok(sent.endsWith(`\x1b_Ga=p,U=1,i=${image.id},p=1,c=4,r=2,q=2\x1b\\`))
+  }
+})
+
+test("an image's data and placement go out in one update with the frame's cells", () => {
+  const written: string[] = []
+  const output: TerminalOutput = {
+    isTTY: true,
+    columns: 8,
+    rows: 4,
+    write(bytes) {
+      written.push(typeof bytes === "string" ? bytes : new TextDecoder().decode(bytes))
+      return true
+    },
+    on() {
+      return output
+    },
+    off() {
+      return output
+    },
+  }
+  const input: TerminalInput = {
+    isTTY: false,
+    on() {
+      return input
+    },
+    off() {
+      return input
+    },
+    resume() {
+      return input
+    },
+    pause() {
+      return input
+    },
+  }
+  const before = { TERM: process.env.TERM, TMUX: process.env.TMUX }
+  process.env.TERM = "xterm-kitty"
+  delete process.env.TMUX
+  const image = createImage(new Uint8Array(16).fill(255), 2, 2)
+  let app: ReturnType<typeof runApp> | undefined
+  try {
+    app = runApp({
+      output,
+      input,
+      colors: "truecolor",
+      view: (frame) => drawImage(frame, { x: 0, y: 0, columns: 2, rows: 2 }, image),
+    })
+  } finally {
+    app?.stop()
+    process.env.TERM = before.TERM
+    if (before.TMUX !== undefined) {
+      process.env.TMUX = before.TMUX
+    }
+  }
+  const data = written.findIndex((chunk) => chunk.startsWith("\x1b_G"))
+  assert.ok(data > 0, "the image is sent")
+  assert.equal(written[data - 1], "\x1b[?2026h", "the update starts before it")
+  const placed = written.findIndex((chunk) => chunk.startsWith("\x1b_Ga=p"))
+  assert.ok(placed > data, "then it is placed")
+  const cells = written[placed + 1] ?? ""
+  assert.ok(!written.slice(data - 1, placed + 1).some((chunk) => chunk.includes("\x1b[?2026l")))
+  assert.ok(cells.endsWith("\x1b[?2026l"), "and the frame's cells end the update")
 })

@@ -733,7 +733,6 @@ type Terminal = ReturnType<typeof bindTerminal>
 
 export {
   base64,
-  base64Bytes,
   bindTerminal,
   type MouseOptions,
   pasteFramed,

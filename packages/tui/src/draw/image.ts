@@ -1,6 +1,5 @@
 import type { Frame } from "../app/frame.ts"
 import { type Rect, setCluster } from "../cells/cells.ts"
-import { base64Bytes } from "../terminal/terminal.ts"
 import { createCanvas, drawCanvas } from "./canvas.ts"
 
 // The kitty graphics protocol's placeholder, and the diacritics that give its row and column.
@@ -85,26 +84,87 @@ function createImage(pixels: Uint8Array, width: number, height: number) {
 /** @experimental */
 type Image = ReturnType<typeof createImage>
 
-/** The protocol's commands that send an image, if it isn't sent yet, and place it in a size. */
-function transmit(image: Image, columns: number, rows: number) {
-  let out = ""
-  if (!image.sent) {
-    const data = base64Bytes(image.pixels.subarray(0, image.width * image.height * 4))
-    for (let at = 0; at === 0 || at < data.length; at += CHUNK) {
-      const more = at + CHUNK < data.length ? 1 : 0
-      const keys =
-        at === 0
-          ? `a=t,f=32,s=${image.width},v=${image.height},i=${image.id},q=2,m=${more}`
-          : `m=${more}`
-      out += `\x1b_G${keys};${data.slice(at, at + CHUNK)}\x1b\\`
+// The base64 alphabet as bytes, and the bytes around each piece of an image.
+const ALPHABET = ascii("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+const PAD = 61
+// Pixel bytes in a piece: three for every four of base64.
+const PIECE = (CHUNK / 4) * 3
+
+/** Text in the protocol's own characters, as bytes. */
+function ascii(text: string) {
+  const bytes = new Uint8Array(text.length)
+  for (let index = 0; index < text.length; index++) {
+    bytes[index] = text.charCodeAt(index)
+  }
+  return bytes
+}
+
+/**
+ * The protocol's commands that send an image's pixels, as bytes. The base64 is written straight
+ * into one buffer, a piece at a time between its escapes, so a large image costs one pass over
+ * its pixels and no text.
+ */
+function encode(image: Image) {
+  const pixels = image.pixels
+  const length = Math.min(pixels.length, image.width * image.height * 4)
+  const pieces = Math.max(1, Math.ceil(length / PIECE))
+  const first = ascii(`\x1b_Ga=t,f=32,s=${image.width},v=${image.height},i=${image.id},q=2,m=`)
+  // Each piece: its escape and keys, "0" or "1" and ";", its base64, and the closing escape.
+  const out = new Uint8Array(
+    first.length + (pieces - 1) * 5 + pieces * 4 + Math.ceil(length / 3) * 4,
+  )
+  let to = 0
+  for (let piece = 0; piece < pieces; piece++) {
+    if (piece === 0) {
+      out.set(first, 0)
+      to = first.length
+    } else {
+      out[to] = 27
+      out[to + 1] = 95
+      out[to + 2] = 71
+      out[to + 3] = 109
+      out[to + 4] = 61
+      to += 5
     }
+    out[to] = piece < pieces - 1 ? 49 : 48
+    out[to + 1] = 59
+    to += 2
+    const end = Math.min(length, (piece + 1) * PIECE)
+    let at = piece * PIECE
+    for (; at + 2 < end; at += 3) {
+      const group = ((pixels[at] ?? 0) << 16) | ((pixels[at + 1] ?? 0) << 8) | (pixels[at + 2] ?? 0)
+      out[to] = ALPHABET[group >> 18] ?? 0
+      out[to + 1] = ALPHABET[(group >> 12) & 63] ?? 0
+      out[to + 2] = ALPHABET[(group >> 6) & 63] ?? 0
+      out[to + 3] = ALPHABET[group & 63] ?? 0
+      to += 4
+    }
+    if (at < end) {
+      // The last one or two bytes, padded.
+      const group = ((pixels[at] ?? 0) << 16) | ((at + 1 < end ? (pixels[at + 1] ?? 0) : 0) << 8)
+      out[to] = ALPHABET[group >> 18] ?? 0
+      out[to + 1] = ALPHABET[(group >> 12) & 63] ?? 0
+      out[to + 2] = at + 1 < end ? (ALPHABET[(group >> 6) & 63] ?? 0) : PAD
+      out[to + 3] = PAD
+      to += 4
+    }
+    out[to] = 27
+    out[to + 1] = 92
+    to += 2
+  }
+  return out
+}
+
+/** Sends an image, if it isn't sent yet, and places it in a size. */
+function transmit(frame: Frame, image: Image, columns: number, rows: number) {
+  if (!image.sent) {
+    frame.graphicsOut.push(encode(image))
     image.sent = true
     image.held = true
   }
-  out += `\x1b_Ga=p,U=1,i=${image.id},p=1,c=${columns},r=${rows},q=2\x1b\\`
+  frame.graphicsOut.push(ascii(`\x1b_Ga=p,U=1,i=${image.id},p=1,c=${columns},r=${rows},q=2\x1b\\`))
   image.columns = columns
   image.rows = rows
-  return out
 }
 
 /** Fits an image into its canvas of `columns` by `rows` cells, centered, in half blocks. */
@@ -167,7 +227,7 @@ function drawImage(frame: Frame, rect: Rect, image: Image) {
   }
   if (frame.graphics) {
     if (!image.sent || image.columns !== columns || image.rows !== rows) {
-      frame.graphicsOut.push(transmit(image, columns, rows))
+      transmit(frame, image, columns, rows)
     }
     const style = frame.styles.colors(image.id, -1)
     for (let row = 0; row < rows; row++) {
@@ -211,7 +271,7 @@ function updateImage(
  */
 function freeImage(frame: Frame, image: Image) {
   if (image.held && frame.graphics) {
-    frame.graphicsOut.push(`\x1b_Ga=d,d=I,i=${image.id},q=2\x1b\\`)
+    frame.graphicsOut.push(ascii(`\x1b_Ga=d,d=I,i=${image.id},q=2\x1b\\`))
   }
   image.sent = false
   image.held = false

@@ -213,6 +213,7 @@ function sameBytes(first: Uint8Array, second: Uint8Array) {
 // How long after a frame that asked for another, with `animate`, the next is drawn.
 const ANIMATION_INTERVAL = 1000 / 60
 // Frames kept to measure `fps`: enough for 240 a second.
+const SYNC_START = "\x1b[?2026h"
 const FPS_WINDOW = 240
 // How many focus callbacks one redirect chain may add before a step rolls back.
 const FOCUS_HOPS = 8
@@ -965,7 +966,12 @@ function runApp(options: AppOptions) {
     if (!plain) {
       const graphics = loop.frame.graphicsOut
       if (graphics.length) {
-        terminal.write(graphics.join(""))
+        // One update with the frame's cells, which end it: an image is never shown replaced
+        // but not yet placed.
+        terminal.write(SYNC_START)
+        for (const piece of graphics) {
+          terminal.write(piece)
+        }
         graphics.length = 0
       }
     }
@@ -1375,7 +1381,16 @@ function createTestApp(
       settle()
     },
     /** What images sent the terminal, and empties it: their data and placements. */
-    graphics: () => loop.frame.graphicsOut.splice(0).join(""),
+    graphics: () => {
+      let out = ""
+      for (const piece of loop.frame.graphicsOut.splice(0)) {
+        // In runs short enough to pass as arguments.
+        for (let at = 0; at < piece.length; at += 8192) {
+          out += String.fromCharCode(...piece.subarray(at, at + 8192))
+        }
+      }
+      return out
+    },
     /** What the app put on the clipboard, oldest first. */
     copied: () => copied.slice(),
     /**
