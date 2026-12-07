@@ -8,6 +8,8 @@ Every component takes the root props `id` (tells two instances apart and keeps t
 
 The focus props are `autoFocus` (takes the focus when nothing else does), `tabIndex` (its place in Tab order, lowest first; parts of components without one follow in draw order), `focusable` (whether its parts take the focus at all; false leaves them out of Tab order and `focus`, and they take no keys, while the wheel under them still scrolls them), `disabled` (takes no keys, is skipped by Tab and `focus`, takes no clicks, and the wheel under it does nothing), `onFocus(details)`, and `onBlur(details)`. A negative `tabIndex` keeps a part out of Tab order but `focus` still reaches it; `focusable: false` means it never takes the focus.
 
+The list components (`Listbox`, `CheckboxGroup`, `RadioGroup`, `Table`, `Tree`, and `Select`) take `typeahead` and `spaceSelects`. A letter typed on its own moves the highlight to an item that starts with it while `typeahead` is true, which is the default; set it false when the app uses letters as commands. Space picks, chooses, or checks the highlighted item while `spaceSelects` is true, which is the default; set it false to leave Space to the app. A key the list leaves alone reaches the app's `keys` handler.
+
 A part is drawn as `Part(parent, rect, body?, item?)`. A part's body draws inside it instead of its own content.
 
 ## Listbox
@@ -26,6 +28,8 @@ Picks one item from a list.
 | `onHighlight(value, details)`             | Reasons: `list-navigation`, `item-press`, or `imperative`.                                          |
 | `loop`                                    | Whether moving past either end goes around. True unless set.                                        |
 | `activation`                              | `"automatic"` picks as the keys move; `"manual"` waits for Enter or Space. `"manual"` unless set.   |
+| `typeahead`                               | Whether typed letters move the highlight to a matching item. False leaves letters to the app.       |
+| `spaceSelects`                            | Whether Space picks the highlighted item. False leaves Space to the app.                            |
 | `wheelAsArrows`                           | Moves the highlight on the wheel instead of scrolling the view. False unless set.                   |
 | `anchor`                                  | `"top"` keeps the first row; `"end"` keeps the distance from the last row. `"top"` unless set.      |
 
@@ -43,6 +47,8 @@ Checks any number of items.
 | `highlighted`, `defaultHighlighted` | The item the keys are on.                                                                                  |
 | `onHighlight(value, details)`       | Reasons: `list-navigation` or `imperative`.                                                                |
 | `loop`                              | Whether moving past either end goes around. True unless set.                                               |
+| `typeahead`                         | Whether typed letters move the highlight to a matching item. False leaves letters to the app.              |
+| `spaceSelects`                      | Whether Space checks or unchecks the highlighted item. False leaves Space to the app.                      |
 | `onSubmit(values, key)`             | Enter, typed on its own; `key` is null when the program or an agent submits. Without it, Enter checks too. |
 
 Parts: `Root`, `Content`, `Item`. Space checks or unchecks the highlighted item, and a click on an `Item` checks or unchecks it. `item.api.checked(value)` says whether one is checked.
@@ -75,15 +81,17 @@ Parts: `Root`, `Content`. `label` is drawn inside brackets when `Content` is giv
 
 One choice among several.
 
-| Prop                                | Description                                                        |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| `items`                             | `{ value, label }[]`, drawn by `Content` when it is given no body. |
-| `value`, `defaultValue`             | The chosen item's value.                                           |
-| `onValueChange(value, details)`     | Reasons: `list-navigation`, `item-press`, or `imperative`.         |
-| `highlighted`, `defaultHighlighted` | The item the keys are on.                                          |
-| `onHighlight(value, details)`       | Reasons: `list-navigation`, `item-press`, or `imperative`.         |
-| `loop`                              | Whether moving past either end goes around. True unless set.       |
-| `disabled`                          | Skips it in Tab order. It draws muted and takes no keys or clicks. |
+| Prop                                | Description                                                                                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| `items`                             | `{ value, label }[]`, drawn by `Content` when it is given no body.                            |
+| `value`, `defaultValue`             | The chosen item's value.                                                                      |
+| `onValueChange(value, details)`     | Reasons: `list-navigation`, `item-press`, or `imperative`.                                    |
+| `highlighted`, `defaultHighlighted` | The item the keys are on.                                                                     |
+| `onHighlight(value, details)`       | Reasons: `list-navigation`, `item-press`, or `imperative`.                                    |
+| `loop`                              | Whether moving past either end goes around. True unless set.                                  |
+| `typeahead`                         | Whether typed letters move the highlight to a matching item. False leaves letters to the app. |
+| `spaceSelects`                      | Whether Space chooses the highlighted item. False leaves Space to the app.                    |
+| `disabled`                          | Skips it in Tab order. It draws muted and takes no keys or clicks.                            |
 
 Parts: `Root`, `Content`, `Item`. A click on an `Item` chooses it. Up and Down, Left and Right, Home and End, the page keys, and typeahead move the highlight and choose as it moves; Space or Enter chooses the highlighted item. `root.api.select(value)` chooses an item.
 
@@ -119,18 +127,20 @@ Parts: `Root`, `Content`, `Track`. `Track` draws the track alone in the rect a b
 
 One item from a list, opened below the field.
 
-| Prop                                | Description                                                        |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| `items`                             | `{ value, label }[]`, drawn by `Content` when it is given no body. |
-| `value`, `defaultValue`             | The chosen item's value.                                           |
-| `onValueChange(value, details)`     | Reasons: `item-press` or `imperative`.                             |
-| `open`, `defaultOpen`               | Whether the list is open.                                          |
-| `onOpenChange(open, details)`       | Reasons: `item-press`, `escape-key`, or `imperative`.              |
-| `highlighted`, `defaultHighlighted` | The item the keys are on while the list is open.                   |
-| `onHighlight(value, details)`       | Reasons: `list-navigation`, `item-press`, or `imperative`.         |
-| `placeholder`                       | Drawn dimmed when nothing is chosen.                               |
-| `loop`                              | Whether moving past either end goes around. True unless set.       |
-| `disabled`                          | Skips it in Tab order. It draws muted and takes no keys or clicks. |
+| Prop                                | Description                                                                                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| `items`                             | `{ value, label }[]`, drawn by `Content` when it is given no body.                            |
+| `value`, `defaultValue`             | The chosen item's value.                                                                      |
+| `onValueChange(value, details)`     | Reasons: `item-press` or `imperative`.                                                        |
+| `open`, `defaultOpen`               | Whether the list is open.                                                                     |
+| `onOpenChange(open, details)`       | Reasons: `item-press`, `escape-key`, or `imperative`.                                         |
+| `highlighted`, `defaultHighlighted` | The item the keys are on while the list is open.                                              |
+| `onHighlight(value, details)`       | Reasons: `list-navigation`, `item-press`, or `imperative`.                                    |
+| `placeholder`                       | Drawn dimmed when nothing is chosen.                                                          |
+| `loop`                              | Whether moving past either end goes around. True unless set.                                  |
+| `typeahead`                         | Whether typed letters move the highlight to a matching item. False leaves letters to the app. |
+| `spaceSelects`                      | Whether Space opens the list, or chooses from it. False leaves Space to the app.              |
+| `disabled`                          | Skips it in Tab order. It draws muted and takes no keys or clicks.                            |
 
 Parts: `Root`, `Content`, `Item`. A click on an `Item` chooses it. Enter or Space, or Down, opens the list. While it is open, the arrows and typeahead move the highlight, Enter or Space chooses, and Escape closes. `Content` draws the field and, when open, the list in the rows below it, so give it a rect with room for the list. `root.api.open()`, `root.api.close()`, and `root.api.select(value)` change it.
 
@@ -150,6 +160,8 @@ Rows and columns, with the highlighted row picked.
 | `highlighted`, `defaultHighlighted`       | The row the keys are on.                                                                          |
 | `onHighlight(value, details)`             | Reasons: `list-navigation` or `imperative`.                                                       |
 | `loop`                                    | Whether moving past either end goes around. True unless set.                                      |
+| `typeahead`                               | Whether typed letters move the highlight to a matching row. False leaves letters to the app.      |
+| `spaceSelects`                            | Whether Space picks or toggles the highlighted row. False leaves Space to the app.                |
 | `wheelAsArrows`                           | Moves the highlight on the wheel instead of scrolling the rows. False unless set.                 |
 | `anchor`                                  | `"top"` keeps the first row; `"end"` keeps the distance from the last row.                        |
 
@@ -159,18 +171,20 @@ Parts: `Root`, `Content`, `Item`. `Content` draws the header row, then each row 
 
 Nested nodes, with the expanded ones' children in view and one node selected.
 
-| Prop                                  | Description                                                                       |
-| ------------------------------------- | --------------------------------------------------------------------------------- |
-| `items`                               | `{ value, label, children? }[]`, drawn by `Content` when it has no body.          |
-| `expanded`, `defaultExpanded`         | The expanded nodes' values.                                                       |
-| `onExpandedChange(expanded, details)` | Reasons: `list-navigation`, `item-press`, or `imperative`.                        |
-| `value`, `defaultValue`               | The selected node's value.                                                        |
-| `onValueChange(value, details)`       | Reasons: `item-press` or `imperative`.                                            |
-| `highlighted`, `defaultHighlighted`   | The node the keys are on.                                                         |
-| `onHighlight(value, details)`         | Reasons: `list-navigation`, `item-press`, or `imperative`.                        |
-| `loop`                                | Whether moving past either end goes around. True unless set.                      |
-| `wheelAsArrows`                       | Moves the highlight on the wheel instead of scrolling the view. False unless set. |
-| `anchor`                              | `"top"` keeps the first row; `"end"` keeps the distance from the last row.        |
+| Prop                                  | Description                                                                                   |
+| ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `items`                               | `{ value, label, children? }[]`, drawn by `Content` when it has no body.                      |
+| `expanded`, `defaultExpanded`         | The expanded nodes' values.                                                                   |
+| `onExpandedChange(expanded, details)` | Reasons: `list-navigation`, `item-press`, or `imperative`.                                    |
+| `value`, `defaultValue`               | The selected node's value.                                                                    |
+| `onValueChange(value, details)`       | Reasons: `item-press` or `imperative`.                                                        |
+| `highlighted`, `defaultHighlighted`   | The node the keys are on.                                                                     |
+| `onHighlight(value, details)`         | Reasons: `list-navigation`, `item-press`, or `imperative`.                                    |
+| `loop`                                | Whether moving past either end goes around. True unless set.                                  |
+| `typeahead`                           | Whether typed letters move the highlight to a matching node. False leaves letters to the app. |
+| `spaceSelects`                        | Whether Space selects the highlighted node. False leaves Space to the app.                    |
+| `wheelAsArrows`                       | Moves the highlight on the wheel instead of scrolling the view. False unless set.             |
+| `anchor`                              | `"top"` keeps the first row; `"end"` keeps the distance from the last row.                    |
 
 Parts: `Root`, `Content`, `Item`. `Content` takes the focus and draws the visible rows, indented and scrolled to the highlighted row. Right expands a collapsed node or moves to its first child; Left collapses an expanded node or moves to its parent. Up and Down, Home and End, the page keys, and typeahead follow the visible rows. The wheel scrolls the view without moving the highlight, unless `wheelAsArrows` is set. A click on a node's marker expands or collapses it, and a click on the row selects it. `flattenTree(items, expanded)` returns the visible rows.
 

@@ -2,6 +2,7 @@ import { text } from "../app/frame.ts"
 import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
 import { scrollIntoView } from "../behaviors/scroll.ts"
+import type { ListKeysProps } from "../behaviors/list-keys.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
 import type { StyleInput } from "../cells/style.ts"
 import {
@@ -21,7 +22,7 @@ const NONE: StyleInput = {}
 const NO_ITEMS: readonly ListboxItem[] = []
 
 /** @experimental */
-interface SelectProps extends RootProps {
+interface SelectProps extends RootProps, ListKeysProps {
   /** The choices, drawn by `Content` when it is given no body. */
   items?: readonly ListboxItem[]
   /** The chosen item's value, controlled. */
@@ -151,7 +152,8 @@ function createSelect() {
         }
         const plain = !key.ctrl && !key.alt && !key.shift
         if (!state.open.get()) {
-          const space = key.name === "char" && key.text === " "
+          const space =
+            context.props().spaceSelects !== false && key.name === "char" && key.text === " "
           const opens = key.alone && plain && (key.name === "enter" || key.name === "down" || space)
           return opens ? openList(key) : false
         }
@@ -162,15 +164,18 @@ function createSelect() {
           state.highlighted.set(moved, "list-navigation", key)
           return true
         }
-        const found = typeahead.find(all, (item) => labelOf(items(), item), at, key)
-        if (found !== null) {
-          state.highlighted.set(found, "list-navigation", key)
-          return true
+        if (context.props().typeahead !== false) {
+          const found = typeahead.find(all, (item) => labelOf(items(), item), at, key)
+          if (found !== null) {
+            state.highlighted.set(found, "list-navigation", key)
+            return true
+          }
         }
         if (key.name === "escape") {
           return closeList("escape-key", key)
         }
-        const space = key.name === "char" && key.text === " "
+        const space =
+          context.props().spaceSelects !== false && key.name === "char" && key.text === " "
         if ((key.name === "enter" || space) && key.alone && plain && at) {
           return select(at, key)
         }

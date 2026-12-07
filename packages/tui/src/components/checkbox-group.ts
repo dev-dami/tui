@@ -2,6 +2,7 @@ import { text } from "../app/frame.ts"
 import { instanceStyle, mergeStyles } from "../app/theme.ts"
 import { createListNavigation } from "../behaviors/list-navigation.ts"
 import { scrollIntoView } from "../behaviors/scroll.ts"
+import type { ListKeysProps } from "../behaviors/list-keys.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
 import type { StyleInput } from "../cells/style.ts"
 import {
@@ -20,7 +21,7 @@ const NO_ITEMS: readonly ListboxItem[] = []
 const NO_VALUES: readonly string[] = []
 
 /** @experimental */
-interface CheckboxGroupProps extends RootProps {
+interface CheckboxGroupProps extends RootProps, ListKeysProps {
   items?: readonly ListboxItem[]
   /** The checked items' values, in the items' order, controlled. */
   value?: readonly string[]
@@ -109,7 +110,12 @@ function createCheckboxGroup() {
           state.highlighted.set(moved, "list-navigation", key)
           return true
         }
-        const space = key.name === "char" && key.text === " " && !key.ctrl && !key.alt
+        const space =
+          context.props().spaceSelects !== false &&
+          key.name === "char" &&
+          key.text === " " &&
+          !key.ctrl &&
+          !key.alt
         if (space && key.alone && at) {
           toggle(at, key)
           return true
@@ -120,10 +126,12 @@ function createCheckboxGroup() {
           }
           return true
         }
-        const found = typeahead.find(all, labelOf, at, key)
-        if (found !== null) {
-          state.highlighted.set(found, "list-navigation", key)
-          return true
+        if (context.props().typeahead !== false) {
+          const found = typeahead.find(all, labelOf, at, key)
+          if (found !== null) {
+            state.highlighted.set(found, "list-navigation", key)
+            return true
+          }
         }
         return false
       }

@@ -11,6 +11,7 @@ import {
   wheelOffset,
   wheelSteps,
 } from "../behaviors/scroll.ts"
+import type { ListKeysProps } from "../behaviors/list-keys.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
 import {
   type ChangeDetails,
@@ -32,7 +33,7 @@ interface ListboxItem {
 }
 
 /** @experimental */
-interface ListboxProps extends RootProps {
+interface ListboxProps extends RootProps, ListKeysProps {
   /** The items, drawn by `Content` when it's given no body. */
   items?: readonly ListboxItem[]
   /** The chosen item's value, controlled. */
@@ -225,12 +226,15 @@ function createListbox() {
           moveTo(moved, key)
           return true
         }
-        const found = typeahead.find(all, labelOf, at, key)
-        if (found !== null) {
-          moveTo(found, key)
-          return true
+        if (context.props().typeahead !== false) {
+          const found = typeahead.find(all, labelOf, at, key)
+          if (found !== null) {
+            moveTo(found, key)
+            return true
+          }
         }
         const space =
+          context.props().spaceSelects !== false &&
           key.name === "char" &&
           key.text === " " &&
           !key.alt &&

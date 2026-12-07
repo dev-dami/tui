@@ -156,6 +156,62 @@ console.log(app.screen().join("\n"))
 
 The wheel scrolled the log while the search field kept the focus, and `app.focus` cannot move the focus to the log.
 
+## List keys
+
+`Listbox`, `CheckboxGroup`, `RadioGroup`, `Table`, `Tree`, and `Select` use typed letters for typeahead and Space to pick, choose, or check the highlighted item. An app that uses those keys for commands sets `typeahead: false` and `spaceSelects: false`; the list then leaves them to the app's `keys` handler, while the keys it still owns, such as the arrows and Enter, work as before.
+
+```ts
+import assert from "node:assert/strict"
+import { createTestApp, type Frame, Listbox } from "tui"
+
+const mailboxes = [
+  { value: "inbox", label: "Inbox" },
+  { value: "drafts", label: "Drafts" },
+  { value: "sent", label: "Sent" },
+]
+const state = { picked: "", action: "" }
+
+const app = createTestApp({
+  columns: 16,
+  rows: 3,
+  view: (frame: Frame) => {
+    Listbox.Root(
+      frame,
+      {
+        id: "mailboxes",
+        items: mailboxes,
+        typeahead: false,
+        spaceSelects: false,
+        onValueChange: (value) => (state.picked = value),
+      },
+      (root) => Listbox.Content(root, frame.rect),
+    )
+  },
+  keys: (key) => {
+    if (key.name === "char" && key.text === "s") {
+      state.action = "star"
+      return true
+    }
+    if (key.name === "char" && key.text === " ") {
+      state.action = "preview"
+      return true
+    }
+    return false
+  },
+})
+
+app.press("s")
+app.press("space")
+assert.equal(state.action, "preview")
+assert.equal(state.picked, "")
+app.press("down")
+app.press("enter")
+assert.equal(state.picked, "drafts")
+console.log(app.screen().join("\n"))
+```
+
+The list leaves `s` and Space to the app, so the app stars and previews without moving the highlight or picking an item. Down and Enter still belong to the list, so the app can navigate and pick when it wants to.
+
 ## Basic controls
 
 `Button`, `RadioGroup`, `Switch`, `Slider`, and `Select` are the controls a settings screen or dialog needs. Each is a `Root` and a focusable `Content` part. Each keeps its state the way the other components do, with a controlled prop, an uncontrolled default, and a change callback where it has a value. A component marked `disabled` draws with the theme's `disabled` role, takes no keys or clicks, and Tab skips it; that holds for every component, the lists and fields too.

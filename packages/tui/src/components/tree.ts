@@ -9,6 +9,7 @@ import {
   wheelOffset,
   wheelSteps,
 } from "../behaviors/scroll.ts"
+import type { ListKeysProps } from "../behaviors/list-keys.ts"
 import { createTypeahead } from "../behaviors/typeahead.ts"
 import type { StyleInput } from "../cells/style.ts"
 import {
@@ -52,7 +53,7 @@ interface TreeRow {
 }
 
 /** @experimental */
-interface TreeProps extends RootProps {
+interface TreeProps extends RootProps, ListKeysProps {
   /** The root nodes. Children are drawn under a node while it's expanded. */
   items?: readonly TreeItem[]
   /** The expanded nodes' values, controlled. */
@@ -359,12 +360,19 @@ function createTree() {
           moveTo(moved, "list-navigation", key)
           return true
         }
-        const found = typeahead.find(values(), labelOf, at, key)
-        if (found !== null) {
-          moveTo(found, "list-navigation", key)
-          return true
+        if (context.props().typeahead !== false) {
+          const found = typeahead.find(values(), labelOf, at, key)
+          if (found !== null) {
+            moveTo(found, "list-navigation", key)
+            return true
+          }
         }
-        const picks = key.name === "enter" || (key.name === "char" && key.text === " " && !key.ctrl)
+        const spaceSelects =
+          context.props().spaceSelects !== false &&
+          key.name === "char" &&
+          key.text === " " &&
+          !key.ctrl
+        const picks = key.name === "enter" || spaceSelects
         if (picks && key.alone && at) {
           select(at, key)
           return true
