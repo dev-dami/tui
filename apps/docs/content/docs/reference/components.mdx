@@ -345,6 +345,7 @@ console.log(app.screen().join("\n"))
 These are the behaviors the built-in components use; they are useful in a component of your own.
 
 - `createListNavigation({ loop?, page? })` returns `{ move(values, current, key), moveIndex(count, at, key) }`. It handles Up, Down, Home, End, PageUp, PageDown, Ctrl+P, and Ctrl+N.
+- `createSelection({ mode, values, selected, has?, set, current, selectable? })` returns `{ selected(), has(value), selectOnly(value, key), toggle(value, key), extendTo(value, key), pick(value, key), selectAll(key), toggleAll(key), clear(key) }`. In multiple mode, Shift extends from the previous choice and Ctrl toggles one value. `selectAll` selects every selectable value, and `toggleAll` clears the selection when they all are. `selectable(value)` says which values a pick, toggle, or range may include; all values unless set.
 - `scrollByKey(offset, key, rows, total)` returns the next offset, or null when the key does not scroll.
 - `scrollIntoView(offset, index, rows, total)` returns the offset that shows `index`, moving as little as it can.
 - `wheelOffset(offset, ticks, rows, total, step?)` returns the offset after `ticks` wheel reports of `step` rows each, 3 unless set, clamped to the content.
