@@ -307,7 +307,7 @@ function createFrame(
 }
 
 /**
- * Writes one line of text at a point of the frame, clipped to `rect`'s right edge when given.
+ * Writes one line of text at a point of the frame, clipped to `clip`, the frame's rect by default.
  * @experimental
  */
 function text(
@@ -322,7 +322,7 @@ function text(
     return x
   }
   const id = typeof style === "number" ? style : frame.styles.style(style)
-  return write(frame.cells, Math.max(x, clip.x), y, value, id, clip.x + clip.columns)
+  return write(frame.cells, x, y, value, id, clip.x + clip.columns, clip.x)
 }
 
 /**
