@@ -1,7 +1,7 @@
 import type { Rect } from "../cells/cells.ts"
 import type { StyleInput } from "../cells/style.ts"
 import { type FocusDetails, type Frame, paint } from "../app/frame.ts"
-import { instanceStyle, mergeStyles, mergeThemes, surfaceOf, type Theme } from "../app/theme.ts"
+import { instanceStyle, mergeStyles, mergeThemes, surfaceOfTint, type Theme } from "../app/theme.ts"
 import type { Key } from "../terminal/keys.ts"
 import { type Glyphs, mergeGlyphs } from "../app/glyphs.ts"
 import { mergeSpacing, type Spacing } from "../app/spacing.ts"
@@ -460,8 +460,17 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
     core.drawn = []
     core.presses.clear()
     const theme = mergeThemes(frame.theme, props.theme)
-    const surface = surfaceOf(theme, frame.tint)
+    const surface = surfaceOfTint(theme, frame.tint)
     const raised = definition.raised === true && surface !== null && props.style?.bg === undefined
+    if (
+      definition.raised === true &&
+      frame.surfaces &&
+      props.style?.bg === undefined &&
+      (surface !== null || theme.surface === "auto")
+    ) {
+      // Its look changes when the terminal says what its background is.
+      frame.surfaceUsed = true
+    }
     if (raised && surface !== null) {
       // The parts draw with the surface under the app's own style, so its foreground and text
       // attributes reach them too.

@@ -37,7 +37,14 @@ import { takeControlledChange } from "../primitive/primitive.ts"
 import { createFrame, type Focusable, type Frame } from "./frame.ts"
 import { defaultGlyphs, type Glyphs, mergeGlyphs } from "./glyphs.ts"
 import { defaultSpacing, mergeSpacing, type Spacing } from "./spacing.ts"
-import { backgroundFrom, defaultTheme, surfaceFor, type Theme } from "./theme.ts"
+import {
+  backgroundFrom,
+  beginDraw,
+  defaultTheme,
+  endDraw,
+  surfaceFor,
+  type Theme,
+} from "./theme.ts"
 
 /**
  * What lets AI agents use an app: `agentServer` from `tui/agent` makes one.
@@ -278,7 +285,12 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
     const now = clock()
     frame.delta = frame.generation ? Math.max(0, now - frame.time) : 0
     frame.time = now
-    compose()
+    beginDraw(frame)
+    try {
+      compose()
+    } finally {
+      endDraw()
+    }
     // The props a controlled change made are the frame's now.
     takeControlledChange()
   }
@@ -533,6 +545,7 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
   function compose() {
     dirty = false
     unpainted = true
+    frame.surfaceUsed = false
     clear(cells)
     frame.focusables.length = 0
     frame.seen.clear()
@@ -713,16 +726,23 @@ function createLoop(options: AppOptions, columns: number, rows: number, clock: (
   // A surface is a color of its own, so it needs a terminal that shows every color.
   const surfaces =
     options.surfaces !== false && (options.colors ?? colorDepthOf(process.env)) === "truecolor"
+  frame.surfaces = surfaces
   /** Takes the terminal's background, and the tint an `"auto"` surface is drawn in from it. */
   function setBackground(background: string | null) {
     if (background === null || background === frame.background) {
       return
     }
     frame.background = background
-    if (surfaces) {
-      frame.tint = surfaceFor(background)
+    if (!surfaces) {
+      return
     }
-    frame.redraw()
+    frame.tint = surfaceFor(background)
+    // What the surface changes is the view's own knowledge: a replay of parts can diverge
+    // from it. Draw the view once instead, on the next frame, and only when something in the
+    // frame rests on the surface.
+    if (frame.surfaceUsed) {
+      frame.redraw()
+    }
   }
 
   /** A mouse key: to the part under it, from the top, then the app's keys. */

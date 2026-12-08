@@ -84,6 +84,16 @@ interface Frame {
    * `surfaces` off.
    */
   tint: StyleInput | null
+  /**
+   * @internal Whether raised parts can have a surface: the app left `surfaces` on, in a terminal
+   * that shows every color.
+   */
+  surfaces: boolean
+  /**
+   * @internal Whether the frame just drawn has anything whose look the surface changes: a
+   * raised part, or a row resting on it. The answer draws the view only when it does.
+   */
+  surfaceUsed: boolean
   /** The glyphs components draw with: the app's, or `defaultGlyphs`. */
   glyphs: Glyphs
   /** The spacing components draw with: the app's, or `defaultSpacing`. */
@@ -212,6 +222,8 @@ function createFrame(
     theme,
     background: null,
     tint: null,
+    surfaces: false,
+    surfaceUsed: false,
     glyphs,
     spacing,
     rect: { x: 0, y: 0, columns: cells.columns, rows: cells.rows },

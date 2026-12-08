@@ -385,7 +385,7 @@ function createTable() {
         }
         return part.focusWithin
           ? mergeStyles(selected, theme.highlight)
-          : resting(theme, part.frame.tint, selected, part.props.style)
+          : resting(part.frame, theme, selected, part.props.style)
       }
       const Item = slot("item", {
         style: (item) => rowStyle(item, item.value),
