@@ -1,8 +1,24 @@
 # Changelog
 
-## 0.4.0
+## 0.4.1
 
 <!-- release:start -->
+
+### Improvements
+
+- **Performance**: large `Listbox` and `Table` views draw frames faster. A list reads its first value directly instead of building its full value list for every row, and a table draws its default rows directly instead of making a part and a click region for each row.
+- **Performance**: typing in a `Textarea` is faster. It tests for breaking whitespace by code unit instead of slicing the draft at every character, and wraps its value once per frame, so sizing and drawing share one layout.
+- **Startup**: when the terminal reports its background color after the first frame, only the cells whose look depends on it are repainted instead of the whole view running again. A view with no raised surface does no extra work, and terminals that never answer draw the same first frame as before.
+- **Size and memory**: the default look parses the terminal's background reply and writes color channels with integer math, so an app no longer links libm or the regex engine for its theme. Apps use less memory, and binaries are smaller.
+
+### Fixes
+
+- **Terminal**: a suspend whose stop the system ignores no longer leaves the app stopped. When no SIGCONT arrives, it takes the terminal back after a short wait.
+- **Builds**: Markdown's prefixed rows are built with a loop instead of a spread, so the markdown, chat, agent-chat, and assistant examples build under `scriptc build --strict`.
+
+<!-- release:end -->
+
+## 0.4.0
 
 ### New Features
 
@@ -34,8 +50,6 @@
 
 - @Mahdiarjmandi007
 - @saieshshirodkar
-
-<!-- release:end -->
 
 ## 0.3.0
 
