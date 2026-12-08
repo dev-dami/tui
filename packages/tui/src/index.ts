@@ -145,7 +145,10 @@ export {
 } from "./behaviors/selection.ts"
 export {
   anchoredOffset,
+  createScroll,
   type ScrollAnchor,
+  type ScrollOptions,
+  type ScrollThumb,
   scrollByKey,
   scrollIntoView,
   wheelOffset,
