@@ -554,8 +554,10 @@ function split(rect: Rect, direction: "rows" | "columns", sizes: SplitSizes, gap
   for (const part of parts) {
     excess += part.size
   }
+  // The last parts give up what does not fit, but not below their minimum.
   for (let index = parts.length - 1; index >= 0 && excess > 0; index--) {
-    const take = Math.min(parts[index].size, excess)
+    const room = parts[index].size - parts[index].min
+    const take = Math.min(room, excess)
     parts[index].size -= take
     excess -= take
   }
