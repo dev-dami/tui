@@ -33,6 +33,15 @@ test("keys, modifiers and sequences", () => {
   assert.deepEqual(names("\x1b[999q"), [], "an unknown sequence is skipped whole")
 })
 
+test("an escaped Enter keeps its alt modifier", () => {
+  const [altEnter] = read("\x1b\r")
+  assert.equal(altEnter.name, "newline")
+  assert.equal(altEnter.alt, true)
+  assert.ok(matchesShortcut(altEnter, "alt+newline"))
+  assert.ok(!matchesShortcut(altEnter, "alt+enter"), "the key is named newline")
+  assert.deepEqual(names("\r"), ["enter"], "a plain Enter is still enter")
+})
+
 test("a lone Esc is held for its deadline, then comes as Escape", () => {
   const reader = createKeyReader({ escapeDelay: 10, sequenceDelay: 20 })
   assert.deepEqual(reader.read("\x1b"), [])
