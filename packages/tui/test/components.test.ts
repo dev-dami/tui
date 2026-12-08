@@ -104,6 +104,22 @@ test("a controlled listbox keeps its value until the owner changes it", () => {
   app.screen()
 })
 
+test("a listbox reads items changed in place on the next frame", () => {
+  const items = [
+    { value: "a", label: "Alpha" },
+    { value: "b", label: "Beta" },
+  ]
+  const app = createTestApp({
+    columns: 10,
+    rows: 2,
+    view: (frame) => Listbox.Root(frame, { items }, (root) => Listbox.Content(root, frame.rect)),
+  })
+  assert.deepEqual(app.screen(), [" Alpha", " Beta"])
+  items[1] = { value: "b", label: "Bravo" }
+  app.frame.redraw()
+  assert.deepEqual(app.screen(), [" Alpha", " Bravo"])
+})
+
 test("a change can be canceled", () => {
   let value = ""
   const app = createTestApp({
