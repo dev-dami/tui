@@ -23,6 +23,46 @@ interface FocusDetails {
   reason: string
 }
 
+/**
+ * A part that layers over what's behind it, drawn while a frame is made: a dialog, or an open
+ * menu. The last one drawn is on top and hears Escape and presses outside it.
+ * @internal
+ */
+interface Layer {
+  /** The part that draws it, such as `dialog/content`. */
+  id: string
+  /** The component it belongs to. */
+  owner: string
+  /** Where it is, for a press outside it. */
+  rect: Rect
+  /** Whether it blocks keys, clicks, and the focus behind it, as a dialog does. */
+  modal: boolean
+  /** Whether a point is on it: this rect, and its anchor's. Null when `rect` is all there is. */
+  contains: ((x: number, y: number) => boolean) | null
+  /** Its keys, seen before the focused part's, Tab included. */
+  keysFirst: ((key: Key) => boolean) | null
+  /** The component that owns `keysFirst`: a layer can carry an ancestor's handler. */
+  keysFirstOwner: string
+  /** Its own keys, after the focused part left the key alone. */
+  keys: ((key: Key) => boolean) | null
+  /** The component that owns `keys`. */
+  keysOwner: string
+  /** Closes it on Escape, after its own keys left the key alone. */
+  onEscape: ((key: Key) => boolean) | null
+  /** The component that owns `onEscape`. */
+  onEscapeOwner: string
+  /** Handles a press outside it. */
+  onOutsidePress: ((key: Key) => boolean) | null
+  /** The component that owns `onOutsidePress`. */
+  onOutsidePressOwner: string
+  /** The part or component id to focus when it opens. */
+  initialFocus: string
+  /** The part or component id to focus when it closes. */
+  finalFocus: string
+  /** Whether the focus goes back to where it was when it closes. True unless set. */
+  restoreFocus: boolean
+}
+
 /** A part that takes keys while it has the focus, registered as a frame is drawn. */
 interface Focusable {
   id: string
@@ -161,6 +201,8 @@ interface Frame {
   blocked: boolean
   /** @internal The nearest part's keys below the one being drawn. */
   keysHandler: ((key: Key) => boolean) | null
+  /** @internal The component that owns `keysHandler`. */
+  keysHandlerOwner: string
   /** @internal */
   focusables: Focusable[]
   /** @internal */
@@ -179,10 +221,8 @@ interface Frame {
   agents: AgentEntry[]
   /** @internal Where parts marked secret or hidden were drawn, for agent screens. */
   privateParts: { rect: Rect; privacy: "secret" | "hidden" }[]
-  /** @internal The keys of each open dialog, outermost first. */
-  traps: ((key: Key) => boolean)[]
-  /** @internal The traplike parts that see each key first, outermost first: an open dialog's own keys. */
-  keysFirst: { trap: string; owner: string; keys: (key: Key) => boolean }[]
+  /** @internal The layers drawn this frame, in draw order: the last is on top. */
+  layers: Layer[]
   /**
    * @internal While an agent step runs, whether the component that owns a keys-first part may
    * take a key. Null for the user's own keys.
@@ -246,6 +286,7 @@ function createFrame(
     owner: "",
     blocked: false,
     keysHandler: null,
+    keysHandlerOwner: "",
     focusables: [],
     focused: "",
     serial: serials++,
@@ -253,8 +294,7 @@ function createFrame(
     seen: new Set(),
     trapDepth: 0,
     trapIds: [],
-    traps: [],
-    keysFirst: [],
+    layers: [],
     keysFirstAllowed: null,
     agents: [],
     privateParts: [],
@@ -600,6 +640,7 @@ export {
   type FocusDetails,
   type Frame,
   inset,
+  type Layer,
   paint,
   type Region,
   split,

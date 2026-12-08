@@ -207,7 +207,7 @@ A `Theme` maps roles to styles: `primary`, `success`, `destructive`, `muted`, `h
 
 ## Custom components
 
-`definePrimitive(definition)` builds a component with the same state, focus, and change contract as the built-in ones. The definition has `name`, `state`, `api`, optional `keys` and `agent`, and `slots`. Each slot is made with `slot(name, options)`, where the options are `focusable`, `keys`, `style`, `present`, `press`, `mouse`, `trap`, `decorate`, and `draw`. `controllable(context, name, read, initial, notify)` implements the `value`, `defaultValue`, and `onValueChange` contract for one value.
+`definePrimitive(definition)` builds a component with the same state, focus, and change contract as the built-in ones. The definition has `name`, `state`, `api`, optional `keys` and `agent`, and `slots`. Each slot is made with `slot(name, options)`, where the options are `focusable`, `keys`, `style`, `present`, `press`, `mouse`, `trap`, `decorate`, and `draw`. A `trap: true` slot is a modal layer: while it is drawn, only its parts take keys, clicks, and the focus. Give `trap` an object to make a non-modal menu with `modal: false`, name `initialFocus` and `finalFocus` parts, and handle `escape` and `outsidePress`. `controllable(context, name, read, initial, notify)` implements the `value`, `defaultValue`, and `onValueChange` contract for one value.
 
 ```ts
 import {

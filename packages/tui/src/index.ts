@@ -129,6 +129,7 @@ export {
   type Controllable,
   controllable,
   definePrimitive,
+  type LayerOptions,
   type Part,
   type PartFunction,
   type PartOptions,
