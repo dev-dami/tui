@@ -92,6 +92,28 @@ function rowOf(rows: Row[], cursor: number) {
   return found
 }
 
+/** The rows a value last laid out to, for a width, so one frame shares one layout. */
+interface LayoutCache {
+  value: string
+  columns: number
+  rows: Row[]
+  /** Whether a value has been laid out: until then no pair of value and width matches. */
+  valid: boolean
+}
+
+/** The rows `value` wraps to at `columns`, from the cache when it last laid out there. */
+function cachedLayout(cache: LayoutCache, value: string, columns: number) {
+  if (cache.valid && cache.columns === columns && cache.value === value) {
+    return cache.rows
+  }
+  const rows = layout(value, columns)
+  cache.value = value
+  cache.columns = columns
+  cache.rows = rows
+  cache.valid = true
+  return rows
+}
+
 /** The index in `row` nearest to `column`, without passing it. */
 function indexAt(value: string, row: Row, column: number) {
   let used = 0
@@ -130,6 +152,8 @@ function createTextarea() {
         columns: 80,
         /** The column Up and Down keep to, or -1 until one of them is pressed. */
         goal: -1,
+        /** The rows the value wrapped to last, for the width it wrapped at. */
+        layout: { value: "", columns: 0, rows: [] as Row[], valid: false },
       }
     },
     api: (context, state) => {
@@ -145,7 +169,7 @@ function createTextarea() {
       }
 
       function vertical(key: Key, value: string, cursor: number) {
-        const rows = layout(value, state.columns)
+        const rows = cachedLayout(state.layout, value, state.columns)
         const at = rowOf(rows, cursor)
         const target = key.name === "up" ? at - 1 : at + 1
         if (target < 0 || target >= rows.length) {
@@ -269,7 +293,7 @@ function createTextarea() {
         /** What a key does to the text, as `Field` does with it. True when it did something. */
         edit,
         /** How many rows the text takes `columns` wide. */
-        rows: (columns: number) => layout(state.value.get(), columns).length,
+        rows: (columns: number) => cachedLayout(state.layout, state.value.get(), columns).length,
       }
     },
     agent: (root) => ({
@@ -294,7 +318,7 @@ function createTextarea() {
             return false
           }
           const value = field.state.value.get()
-          const rows = layout(value, Math.max(1, field.rect.columns))
+          const rows = cachedLayout(field.state.layout, value, Math.max(1, field.rect.columns))
           const row = rows[Math.min(rows.length - 1, field.state.offset + mouse.y - field.rect.y)]
           if (!row) {
             return false
@@ -321,7 +345,7 @@ function createTextarea() {
               field.rect,
             )
           }
-          const rows = layout(value, columns)
+          const rows = cachedLayout(field.state.layout, value, columns)
           const at = rowOf(rows, cursor)
           const offset = scrollIntoView(field.state.offset, at, field.rect.rows, rows.length)
           field.state.offset = offset
