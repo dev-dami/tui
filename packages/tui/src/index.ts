@@ -126,6 +126,7 @@ export { defaultSpacing, mergeSpacing, type Spacing } from "./app/spacing.ts"
 export {
   type ChangeDetails,
   type ChangeSource,
+  type CommitDetails,
   type Controllable,
   controllable,
   definePrimitive,

@@ -131,6 +131,16 @@ Every change callback receives `details` after the new value.
 | `cancel()` | Stops the change.                                                                 |
 | `canceled` | Whether it was canceled.                                                          |
 
+## CommitDetails
+
+A commit callback receives `details` once an interaction settles, for example when a drag is released or a keyboard step ends. The value is final, so `CommitDetails` has no `cancel()`.
+
+| Field    | Description                                                         |
+| -------- | ------------------------------------------------------------------- |
+| `reason` | Why it settled, such as `"pointer-release"` or `"keyboard-step"`.   |
+| `source` | `"keyboard"`, `"mouse"`, `"paste"`, `"programmatic"`, or `"agent"`. |
+| `key`    | The key behind it, or null.                                         |
+
 ## runApp
 
 `runApp(options)` starts an app in the terminal and returns immediately. The app runs until it calls `stop` or `exit`, or until Ctrl+C when nothing else takes the key. Redraws are coalesced: any number of changes in one turn of the event loop draw one frame.
@@ -207,7 +217,7 @@ A `Theme` maps roles to styles: `primary`, `success`, `destructive`, `muted`, `h
 
 ## Custom components
 
-`definePrimitive(definition)` builds a component with the same state, focus, and change contract as the built-in ones. The definition has `name`, `state`, `api`, optional `keys` and `agent`, and `slots`. Each slot is made with `slot(name, options)`, where the options are `focusable`, `keys`, `style`, `present`, `press`, `mouse`, `trap`, `decorate`, and `draw`. A `trap: true` slot is a modal layer: while it is drawn, only its parts take keys, clicks, and the focus. Give `trap` an object to make a non-modal menu with `modal: false`, name `initialFocus` and `finalFocus` parts, and handle `escape` and `outsidePress`. `controllable(context, name, read, initial, notify)` implements the `value`, `defaultValue`, and `onValueChange` contract for one value.
+`definePrimitive(definition)` builds a component with the same state, focus, and change contract as the built-in ones. The definition has `name`, `state`, `api`, optional `keys` and `agent`, and `slots`. Each slot is made with `slot(name, options)`, where the options are `focusable`, `keys`, `style`, `present`, `press`, `mouse`, `trap`, `decorate`, and `draw`. A part drawn with `item` takes `{ value, label, disabled? }`: an item with `disabled: true` takes no clicks and no `press`, and `context.isDisabled(value)` reports it. A `trap: true` slot is a modal layer: while it is drawn, only its parts take keys, clicks, and the focus. Give `trap` an object to make a non-modal menu with `modal: false`, name `initialFocus` and `finalFocus` parts, and handle `escape` and `outsidePress`. `controllable(context, name, read, initial, notify)` implements the `value`, `defaultValue`, and `onValueChange` contract for one value.
 
 ```ts
 import {
