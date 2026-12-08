@@ -10,7 +10,7 @@ import {
   type RootProps,
 } from "../primitive/primitive.ts"
 import { type Key, matchesShortcut } from "../terminal/keys.ts"
-import { clusterAt, clusterEnd, clusterWidth, isBreakingSpace, widthOf } from "../text/text.ts"
+import { clusterAt, clusterEnd, clusterWidth, isBreakingSpaceCode, widthOf } from "../text/text.ts"
 
 /** @experimental */
 interface TextareaProps extends RootProps {
@@ -59,7 +59,7 @@ function layout(value: string, columns: number) {
       const packed = clusterAt(value, at)
       const end = clusterEnd(packed)
       const width = clusterWidth(packed)
-      const space = isBreakingSpace(value.slice(at, end))
+      const space = end === at + 1 && isBreakingSpaceCode(value.charCodeAt(at))
       if (used + width > room && !space && at > rowStart) {
         const cut = breakAt > rowStart ? breakAt : at
         rows.push({ start: rowStart, end: cut })

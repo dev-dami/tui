@@ -113,11 +113,6 @@ function clusterWidth(packed: number): NoThrow<number> {
 }
 
 /**
- * Columns `text` takes in a terminal, one line of it. Control characters count as one column,
- * as they're drawn.
- * @experimental
- */
-/**
  * Whether a line may break at this character: a space, a tab, or a line break. A no-break space
  * (U+00A0), a narrow no-break space (U+202F) and a word joiner (U+2060) are not.
  * @internal
@@ -126,6 +121,20 @@ function isBreakingSpace(char: string) {
   return char === " " || char === "\t" || char === "\n" || char === "\r"
 }
 
+/**
+ * Whether a line may break at a cluster whose first code unit is `unit`, without building the
+ * cluster's string. Only a one-unit cluster can be one of its spaces.
+ * @internal
+ */
+function isBreakingSpaceCode(unit: number) {
+  return unit === 0x20 || unit === 0x09 || unit === 0x0a || unit === 0x0d
+}
+
+/**
+ * Columns `text` takes in a terminal, one line of it. Control characters count as one column,
+ * as they're drawn.
+ * @experimental
+ */
 function widthOf(text: string, ambiguousWidth: number = 1): NoThrow<number> {
   let width = 0
   let index = 0
@@ -225,6 +234,7 @@ export {
   clusterEnd,
   clusterWidth,
   isBreakingSpace,
+  isBreakingSpaceCode,
   isControl,
   scan,
   truncate,
