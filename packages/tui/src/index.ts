@@ -137,7 +137,11 @@ export {
   type RootFunction,
   type RootProps,
 } from "./primitive/primitive.ts"
-export { createListNavigation, type ListNavigationOptions } from "./behaviors/list-navigation.ts"
+export {
+  createListNavigation,
+  type ListNavigationOptions,
+  type NavigationOrientation,
+} from "./behaviors/list-navigation.ts"
 export {
   createSelection,
   type SelectionMode,
