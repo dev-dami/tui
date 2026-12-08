@@ -155,7 +155,7 @@ export {
   type TextEditingState,
   type TextEditReason,
 } from "./behaviors/text-editing.ts"
-export { createTypeahead } from "./behaviors/typeahead.ts"
+export { createTypeahead, type TypeaheadOptions } from "./behaviors/typeahead.ts"
 export { Dialog, type DialogProps } from "./components/dialog.ts"
 export { Input, type InputProps } from "./components/input.ts"
 export { Listbox, type ListboxItem, type ListboxProps } from "./components/listbox.ts"
