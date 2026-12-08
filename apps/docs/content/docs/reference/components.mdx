@@ -12,6 +12,8 @@ The list components (`Listbox`, `CheckboxGroup`, `RadioGroup`, `Table`, `Tree`, 
 
 A part is drawn as `Part(parent, rect, body?, item?)`. A part's body draws inside it instead of its own content.
 
+A custom body that draws the component's own parts (`Item`, `Track`) gets those parts' precise hit areas. A body that draws only text keeps the older whole-area pointer behavior: a `Slider` body still drags across its rect, and a list body still picks a row by its position, so a 0.3.0 body keeps working unchanged.
+
 ## Listbox
 
 Picks one item from a list.

@@ -406,6 +406,25 @@ function createTable() {
       const Content = slot("content", {
         focusable: true,
         keys: (key, content) => content.api.navigate(key),
+        mouse: (key, content) => {
+          const mouse = key.mouse
+          if (
+            mouse?.action !== "press" ||
+            mouse.button !== "left" ||
+            content.props.disabled === true ||
+            content.drew.indexOf("item") >= 0 ||
+            mouse.y <= content.rect.y
+          ) {
+            return false
+          }
+          // A body that draws no Items keeps the old click on a row by its position.
+          const row = content.api.rows()[content.state.offset + mouse.y - content.rect.y - 1]
+          if (!row) {
+            return false
+          }
+          content.api.pick(row.value, key)
+          return true
+        },
         wheel: (key, content) => {
           if (content.props.wheelAsArrows) {
             const arrow = wheelKey(key)
