@@ -347,7 +347,16 @@ function createMarkdown(styles: Styles, theme: Theme = defaultTheme) {
 
   /** Puts `first` before the first row and `rest` before the others. */
   function prefixed(lines: Line[], first: Span, rest: Span) {
-    return lines.map((line, index) => [index === 0 ? first : rest, ...line])
+    const out: Line[] = []
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index]
+      const row: Line = [index === 0 ? first : rest]
+      for (let span = 0; span < line.length; span++) {
+        row.push(line[span])
+      }
+      out.push(row)
+    }
+    return out
   }
 
   function table(rows: string[][], columns: number) {
