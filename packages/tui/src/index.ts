@@ -237,6 +237,13 @@ export {
 // typeahead
 export { createTypeahead, type TypeaheadOptions } from "./behaviors/typeahead.ts"
 
+// tree-collection
+export {
+  createTreeCollection,
+  treeFromPaths,
+  type TreeCollectionOptions,
+} from "./behaviors/tree-collection.ts"
+
 // Components
 
 export { Dialog, type DialogProps } from "./components/dialog.ts"
