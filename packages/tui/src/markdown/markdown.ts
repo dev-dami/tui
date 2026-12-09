@@ -398,6 +398,72 @@ function plainHtml(source: string) {
   return out
 }
 
+/**
+ * The link whose label opens at `open`: where its label ends, its address, and the index after
+ * its `)`, or null. Balanced parentheses stay in the address, an address in `<>` may hold any
+ * of them, and a title after it is dropped. What doesn't balance ends at the first `)`.
+ */
+function linkAt(source: string, open: number) {
+  const label = source.indexOf("](", open + 1)
+  if (label < 0 || source.slice(open + 1, label).includes("]")) {
+    return null
+  }
+  let at = label + 2
+  while (source[at] === " ") {
+    at++
+  }
+  const start = at
+  let end = -1
+  let depth = 0
+  for (; at < source.length && depth <= 32; at++) {
+    const char = source[at]
+    if (char === "\\") {
+      at++
+    } else if (char === "(") {
+      depth++
+    } else if (char === ")") {
+      if (depth === 0) {
+        end = at
+        break
+      }
+      depth--
+    }
+  }
+  if (end < 0) {
+    end = source.indexOf(")", label + 2)
+  }
+  if (end < 0) {
+    return null
+  }
+  let url = ""
+  let close = -1
+  if (source[start] === "<") {
+    for (let index = start + 1; index < end; index++) {
+      const char = source[index]
+      if (char === ">") {
+        close = index
+        break
+      }
+      if (char === "\n") {
+        break
+      }
+    }
+  }
+  if (
+    close > 0 &&
+    /^(?:\s*|\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))$/.test(source.slice(close + 1, end))
+  ) {
+    url = source.slice(start + 1, close)
+  } else {
+    url = source
+      .slice(label + 2, end)
+      .trim()
+      .replace(/\s+(?:"[^"]*"|'[^']*'|\([^)]*\))$/, "")
+  }
+  url = url.replace(/\\([!-/:-@[-`{-~])/g, "$1")
+  return { label, url, end }
+}
+
 function isAlphanumeric(char: string) {
   return /[\p{L}\p{N}]/u.test(char)
 }
@@ -485,30 +551,32 @@ function inline(source: string, flags: number, out: Piece[]) {
       index += run
       continue
     }
-    if (char === "[") {
-      const label = source.indexOf("](", index + 1)
-      const end = label > 0 ? source.indexOf(")", label + 2) : -1
-      if (label > 0 && end > 0 && !source.slice(index + 1, label).includes("]")) {
-        flush()
-        const url = source
-          .slice(label + 2, end)
-          .trim()
-          .replace(/\s+"[^"]*"$/, "")
-        const title = source.slice(index + 1, label)
-        const first = out.length
+    // An image is drawn as a link to it: its alt text, then its address.
+    const bracket =
+      char === "[" ? index : char === "!" && source[index + 1] === "[" ? index + 1 : -1
+    const link = bracket >= 0 ? linkAt(source, bracket) : null
+    if (link) {
+      flush()
+      const { label, url, end } = link
+      const title = source.slice(bracket + 1, label)
+      const target = url && !url.startsWith("#") ? url : undefined
+      const first = out.length
+      if (title) {
         inline(title, flags | LINK, out)
-        for (let at = first; at < out.length; at++) {
-          const piece = out[at]
-          if (piece && url && !url.startsWith("#")) {
-            piece.url = url
-          }
-        }
-        if (url && url !== title && !url.startsWith("#")) {
-          out.push({ text: ` (${url})`, flags: flags | MUTED })
-        }
-        index = end + 1
-        continue
+      } else if (url) {
+        out.push({ text: url, flags: flags | LINK })
       }
+      for (let at = first; at < out.length; at++) {
+        const piece = out[at]
+        if (piece && target) {
+          piece.url = target
+        }
+      }
+      if (target && title && url !== title) {
+        out.push({ text: ` (${url})`, flags: flags | MUTED })
+      }
+      index = end + 1
+      continue
     }
     if (char === "<") {
       table ??= scanTableOf(source)
