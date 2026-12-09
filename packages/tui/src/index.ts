@@ -192,6 +192,7 @@ export {
   type DismissReason,
 } from "./behaviors/dismiss.ts"
 export { createList, type ListBehaviorOptions } from "./behaviors/list.ts"
+export { createInputHistory, type InputHistoryOptions } from "./behaviors/input-history.ts"
 export { createPress, type PressOptions } from "./behaviors/press.ts"
 export { createDrag, type DragOptions, type DragSample } from "./behaviors/drag.ts"
 export { Dialog, type DialogProps } from "./components/dialog.ts"
