@@ -38,6 +38,85 @@ test("tabs open with Left, Right, Home and End, and the view draws the open one"
   assert.equal(cells.styles[8], styles.style({ dim: true }))
 })
 
+test("Page Up and Page Down are left to the app", () => {
+  const keys: string[] = []
+  let value = ""
+  const app = createTestApp({
+    columns: 30,
+    rows: 1,
+    view: (frame) =>
+      Tabs.Root(frame, { id: "tabs", items, onValueChange: (next) => (value = next) }, (root) =>
+        Tabs.List(root, frame.rect),
+      ),
+    keys: (key) => {
+      keys.push(key.name)
+      return false
+    },
+  })
+  app.press("pagedown")
+  app.press("pageup")
+  assert.deepEqual(keys, ["pagedown", "pageup"])
+  assert.equal(value, "")
+})
+
+test("in-place item changes reach keyboard navigation after a redraw", () => {
+  const live = [
+    { value: "a", label: "A" },
+    { value: "b", label: "B" },
+  ]
+  let value = ""
+  const app = createTestApp({
+    columns: 30,
+    rows: 1,
+    view: (frame) =>
+      Tabs.Root(
+        frame,
+        { id: "tabs", items: live, onValueChange: (next) => (value = next) },
+        (root) => Tabs.List(root, frame.rect),
+      ),
+  })
+  live[1] = { value: "beta", label: "Beta" }
+  app.frame.redraw()
+  app.settle()
+  app.press("end")
+  assert.equal(value, "beta")
+  live.push({ value: "gamma", label: "Gamma" })
+  app.frame.redraw()
+  app.settle()
+  app.press("end")
+  assert.equal(value, "gamma")
+})
+
+test("an in-place edit in the middle of a long tab row reaches the next arrow", () => {
+  const live = Array.from({ length: 2000 }, (_, index) => ({
+    value: `tab-${index}`,
+    label: `Tab ${index}`,
+  }))
+  let value = ""
+  const app = createTestApp({
+    columns: 30,
+    rows: 1,
+    view: (frame) =>
+      Tabs.Root(
+        frame,
+        {
+          id: "tabs",
+          items: live,
+          defaultValue: "tab-1000",
+          onValueChange: (next) => (value = next),
+        },
+        (root) => Tabs.List(root, frame.rect),
+      ),
+  })
+  app.press("right")
+  assert.equal(value, "tab-1001")
+  live[1002] = { value: "changed", label: "Changed" }
+  app.frame.redraw()
+  app.settle()
+  app.press("right")
+  assert.equal(value, "changed")
+})
+
 test("tabs wrap by default", () => {
   const opened: string[] = []
   const app = createTestApp({

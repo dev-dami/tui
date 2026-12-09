@@ -1,5 +1,6 @@
 import { text } from "../app/frame.ts"
 import { mergeStyles } from "../app/theme.ts"
+import { createListNavigation } from "../behaviors/list-navigation.ts"
 import {
   type ChangeDetails,
   controllable,
@@ -39,13 +40,18 @@ function createTabs() {
       ),
     }),
     api: (context, state) => {
+      const navigation = createListNavigation({
+        orientation: "horizontal",
+        loop: () => context.props().loop ?? true,
+      })
       function items() {
         return context.props().items ?? NO_ITEMS
       }
       /** The open tab: the first when none is. */
       function value() {
+        const all = items()
         const chosen = state.value.get()
-        return items().some((item) => item.value === chosen) ? chosen : (items()[0]?.value ?? "")
+        return all.some((item) => item.value === chosen) ? chosen : (all[0]?.value ?? "")
       }
       function open(next: string, key: Key | null) {
         const reason = key?.mouse ? "item-press" : key ? "list-navigation" : "imperative"
@@ -53,27 +59,31 @@ function createTabs() {
       }
       function move(key: Key) {
         const all = items()
-        if (!all.length || key.ctrl || key.alt) {
+        if (
+          !all.length ||
+          key.ctrl ||
+          key.alt ||
+          key.name === "pageup" ||
+          key.name === "pagedown"
+        ) {
           return false
         }
-        const at = Math.max(
-          0,
-          all.findIndex((item) => item.value === value()),
+        // Navigation reads the tabs themselves, so an edit anywhere in an array
+        // changed in place is seen on the next key without rebuilding its values.
+        const at = value()
+        const index = navigation.moveIndex(
+          all.length,
+          all.findIndex((item) => item.value === at),
+          key,
         )
-        const loop = context.props().loop ?? true
-        let index = -1
-        if (key.name === "left") {
-          index = at === 0 && loop ? all.length - 1 : Math.max(0, at - 1)
-        } else if (key.name === "right") {
-          index = at === all.length - 1 && loop ? 0 : Math.min(all.length - 1, at + 1)
-        } else if (key.name === "home") {
-          index = 0
-        } else if (key.name === "end") {
-          index = all.length - 1
-        } else {
+        if (index === null) {
           return false
         }
-        open(all[index]?.value ?? "", key)
+        const next = all[index]?.value
+        if (next === undefined) {
+          return false
+        }
+        open(next, key)
         return true
       }
       return {
