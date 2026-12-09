@@ -180,6 +180,12 @@ export {
 } from "./behaviors/text-editing.ts"
 export { createTypeahead, type TypeaheadOptions } from "./behaviors/typeahead.ts"
 export {
+  positionRect,
+  type PositionOptions,
+  type PositionedRect,
+  type Side,
+} from "./behaviors/position.ts"
+export {
   createDismiss,
   type DismissAttempt,
   type DismissOptions,
