@@ -67,6 +67,17 @@ test("a link's address keeps its balanced parentheses and drops its title", () =
   assert.deepEqual(render("(see [a](https://x.dev))", 80), ["(see a (https://x.dev))"])
 })
 
+test("parentheses inside a quoted link title don't count", () => {
+  const lines = markdown.lines(`[a](https://x.dev "see (b") then (c) end)`, 80)
+  assert.deepEqual(rows(lines), ["a (https://x.dev) then (c) end)"])
+  assert.equal(styles.links[styleOf(lines, "a")], "https://x.dev")
+  assert.deepEqual(render(`[a](https://x.dev 'x (') tail)`, 80), ["a (https://x.dev) tail)"])
+  assert.deepEqual(render(`[a](https://x.dev "x )") tail`, 80), ["a (https://x.dev) tail"])
+  assert.deepEqual(render(`[a](https://x.dev/f(g) "t (") z)`, 80), ["a (https://x.dev/f(g)) z)"])
+  // A quote that never closes is not a title, so the address ends at the first `)`, as before.
+  assert.deepEqual(render(`[a](https://x.dev "(b) c`, 80), [`a (https://x.dev "(b) c`])
+})
+
 test("an angled address needs a closing bracket inside its own link", () => {
   assert.deepEqual(render("[a](<b>c)", 80), ["a (<b>c)"])
   assert.deepEqual(render("[a](<a>b>)", 80), ["a (<a>b>)"])
@@ -95,6 +106,8 @@ test("hostile link openers lay out in time", () => {
   render(`[a](${"(".repeat(20_000)}`, 80)
   render("[a](".repeat(5_000), 80)
   render("[](<a ".repeat(5_000), 80)
+  render('[a](x "('.repeat(5_000), 80)
+  render(`[a](x '${"(".repeat(20_000)}`, 80)
   render(`![${"![a](".repeat(5_000)}`, 80)
   assert.ok(performance.now() - started < 2_000)
 })

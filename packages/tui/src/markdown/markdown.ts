@@ -398,6 +398,35 @@ function plainHtml(source: string) {
   return out
 }
 
+function isSpace(char: string | undefined) {
+  return char === " " || char === "\t" || char === "\n"
+}
+
+/** The index of the `"` or `'` that follows the whitespace at `at`, or -1. */
+function titleQuoteAt(source: string, at: number) {
+  let index = at
+  while (isSpace(source[index])) {
+    index++
+  }
+  const char = source[index]
+  return char === '"' || char === "'" ? index : -1
+}
+
+/** The index of the last character of the title quoted from `quote`, or -1 if it doesn't close nearby. */
+function titleEnd(source: string, quote: number) {
+  const mark = source[quote]
+  const limit = Math.min(source.length, quote + 4096)
+  for (let index = quote + 1; index < limit; index++) {
+    const char = source[index]
+    if (char === "\\") {
+      index++
+    } else if (char === mark) {
+      return index
+    }
+  }
+  return -1
+}
+
 /**
  * The link whose label opens at `open`: where its label ends, its address, and the index after
  * its `)`, or null. Balanced parentheses stay in the address, an address in `<>` may hold any
@@ -419,6 +448,12 @@ function linkAt(source: string, open: number) {
     const char = source[at]
     if (char === "\\") {
       at++
+    } else if (isSpace(char) && !isSpace(source[at - 1])) {
+      const quote = titleQuoteAt(source, at)
+      const after = quote < 0 ? -1 : titleEnd(source, quote)
+      if (after > 0) {
+        at = after
+      }
     } else if (char === "(") {
       depth++
     } else if (char === ")") {
