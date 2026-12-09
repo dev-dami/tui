@@ -205,6 +205,15 @@ export {
 // press
 export { createPress, type PressOptions } from "./behaviors/press.ts"
 
+// range
+export {
+  createRange,
+  snapToStep,
+  stepValue,
+  type RangeOptions,
+  type RangeOrientation,
+} from "./behaviors/range.ts"
+
 // scroll
 export {
   anchoredOffset,
