@@ -180,6 +180,12 @@ export {
 } from "./behaviors/text-editing.ts"
 export { createTypeahead, type TypeaheadOptions } from "./behaviors/typeahead.ts"
 export {
+  createFocusTrap,
+  type FocusTrapConfig,
+  type FocusTrapLayerOptions,
+  type FocusTrapOptions,
+} from "./behaviors/focus-trap.ts"
+export {
   positionRect,
   type PositionOptions,
   type PositionedRect,
