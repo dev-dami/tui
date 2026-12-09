@@ -193,7 +193,14 @@ export { Input, type InputProps } from "./components/input.ts"
 export { Listbox, type ListboxItem, type ListboxProps } from "./components/listbox.ts"
 export { ScrollArea, type ScrollAreaProps } from "./components/scroll-area.ts"
 export { Textarea, type TextareaProps } from "./components/textarea.ts"
-export { createMarkdown, drawLines, type Line, type Span } from "./markdown/markdown.ts"
+export {
+  createMarkdown,
+  drawLines,
+  type Line,
+  type MarkdownOptions,
+  type MarkdownTableOptions,
+  type Span,
+} from "./markdown/markdown.ts"
 export { CheckboxGroup, type CheckboxGroupProps } from "./components/checkbox-group.ts"
 export { Tabs, type TabsProps } from "./components/tabs.ts"
 export { Table, type TableColumn, type TableProps, type TableRow } from "./components/table.ts"
