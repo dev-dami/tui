@@ -46,6 +46,24 @@ test("a button presses with Enter, Space and a click, and only while it has the 
   assert.deepEqual(pressed, ["ok", "ok", "cancel", "ok"])
 })
 
+test("a button's api presses its activation", () => {
+  let presses = 0
+  let api: { press: () => boolean } | undefined
+  createTestApp({
+    columns: 40,
+    rows: 1,
+    view: (frame) =>
+      Button.Root(frame, { id: "ok", label: "OK", onPress: () => presses++ }, (root) => {
+        api = root.api
+        return Button.Content(root, line("", 0))
+      }),
+  })
+  assert.ok(api)
+  assert.equal(api.press(), true)
+  assert.equal(api.press(), true)
+  assert.equal(presses, 2)
+})
+
 test("a disabled button is skipped by Tab, draws muted, and takes no keys or clicks", () => {
   let presses = 0
   const app = createTestApp({
@@ -278,6 +296,32 @@ test("a switch toggles with Space, Enter and a click, and stays controlled when 
   app.click(1, 0)
   assert.deepEqual(changes, [true, false, true])
   assert.deepEqual(app.screen(), ["━━● Dark", "○── Mute"])
+})
+
+test("a canceled switch key bubbles to the app", () => {
+  const seen: string[] = []
+  const app = createTestApp({
+    columns: 40,
+    rows: 1,
+    view: (frame) =>
+      Switch.Root(
+        frame,
+        {
+          id: "dark",
+          label: "Dark",
+          onCheckedChange: (_value, details) => details.cancel(),
+        },
+        (root) => Switch.Content(root, frame.rect),
+      ),
+    keys: (key) => {
+      seen.push(key.name)
+      return false
+    },
+  })
+  app.press("space")
+  app.press("enter")
+  assert.deepEqual(seen, ["char", "enter"])
+  assert.deepEqual(app.screen(), ["○── Dark"])
 })
 
 test("a disabled switch draws muted and ignores keys", () => {

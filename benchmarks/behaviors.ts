@@ -3,6 +3,7 @@
 // `node --expose-gc benchmarks/behaviors.ts --alloc` for the allocation pass alone.
 
 import {
+  Button,
   CheckboxGroup,
   createTestApp,
   Dialog,
@@ -13,6 +14,7 @@ import {
   RadioGroup,
   Select,
   Slider,
+  Switch,
   Table,
   type TableRow,
   Textarea,
@@ -194,6 +196,28 @@ function textareaApp() {
   })
 }
 
+function buttonApp() {
+  return createTestApp({
+    columns,
+    rows: 1,
+    view: (frame: Frame) =>
+      Button.Root(frame, { id: "button", label: "Save", onPress: () => {} }, (root) =>
+        Button.Content(root, frame.rect),
+      ),
+  })
+}
+
+function switchApp() {
+  return createTestApp({
+    columns,
+    rows: 1,
+    view: (frame: Frame) =>
+      Switch.Root(frame, { id: "switch", label: "Dark" }, (root) =>
+        Switch.Content(root, frame.rect),
+      ),
+  })
+}
+
 const radioItems: ListboxItem[] = Array.from({ length: 2000 }, (_, index) => ({
   value: `radio-${index}`,
   label: `Radio ${String(index).padStart(4, "0")}`,
@@ -304,6 +328,32 @@ function cases(): Case[] {
       alloc: true,
     },
     { label: "tree 5k frame", app: treeFrame, ops: 300, alloc: true },
+  )
+
+  const button = buttonApp()
+  const buttonFrame = buttonApp()
+  out.push(
+    {
+      label: "button press",
+      app: button,
+      run: () => button.press("enter"),
+      ops: 1000,
+      alloc: true,
+    },
+    { label: "button frame", app: buttonFrame, ops: 500, alloc: true },
+  )
+
+  const switchControl = switchApp()
+  const switchFrame = switchApp()
+  out.push(
+    {
+      label: "switch toggle",
+      app: switchControl,
+      run: () => switchControl.press("space"),
+      ops: 1000,
+      alloc: true,
+    },
+    { label: "switch frame", app: switchFrame, ops: 500, alloc: true },
   )
 
   const radioArrow = radioApp()
