@@ -214,6 +214,9 @@ export {
   type RangeOrientation,
 } from "./behaviors/range.ts"
 
+// resize
+export { createResize, type ResizeEdge, type ResizeOptions } from "./behaviors/resize.ts"
+
 // scroll
 export {
   anchoredOffset,
