@@ -191,6 +191,9 @@ export {
   type NavigationOrientation,
 } from "./behaviors/list-navigation.ts"
 
+// popup
+export { createPopup, type PopupOptions } from "./behaviors/popup.ts"
+
 // position
 export {
   positionRect,
