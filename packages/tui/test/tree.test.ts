@@ -396,3 +396,25 @@ test("a tree expanded deeper than the call stack draws and moves to its last row
   assert.equal(at, "d19999")
   assert.deepEqual(app.screen(), ["▾ d19998", "  d19999"])
 })
+
+test("an agent selects a node in a branch with 200k children", () => {
+  const children: TreeItem[] = []
+  for (let index = 0; index < 200000; index++) {
+    children.push({ value: `f${index}`, label: `file ${index}` })
+  }
+  const app = createTestApp({
+    columns: 24,
+    rows: 4,
+    view: (frame) =>
+      Tree.Root(
+        frame,
+        { id: "files", items: [{ value: "root", label: "root", children }] },
+        (root) => Tree.Content(root, frame.rect),
+      ),
+  })
+  const result = createAgent(app).act({
+    steps: [{ ref: "files", action: "select", args: ["f199999"] }],
+  })
+  assert.equal(result.ok, true, result.error)
+  assert.equal(result.snapshot.components[0]?.state.value, "f199999")
+})
